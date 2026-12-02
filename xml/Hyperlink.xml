@@ -31,7 +31,7 @@
 
         See also GetURI and GetObject.
     -->
-    <property name="NAnchors" type="n" access="read"/>
+    <property name="NAnchors" type="i" access="read"/>
 
     <!--
         StartIndex: The starting character offset of the text range associated
