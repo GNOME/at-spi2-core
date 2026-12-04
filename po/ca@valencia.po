@@ -18,7 +18,7 @@ msgstr ""
 "Project-Id-Version: atk 1.6.0\n"
 "Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/at-spi2-core/issues/\n"
 "POT-Creation-Date: 2026-11-19 02:18+0000\n"
-"PO-Revision-Date: 2026-12-03 13:13+0000\n"
+"PO-Revision-Date: 2026-12-03 18:33+0000\n"
 "Last-Translator: Xavi Ivars <xavi.ivars@gmail.com>\n"
 "Language-Team: català; valencià <<tradgnome@softcatala.org>>\n"
 "Language: ca@valencia\n"
@@ -101,7 +101,7 @@ msgstr "Rol accessible"
 
 #: atk/atkobject.c:314
 msgid "The accessible role of this object"
-msgstr "El rol accessible d'aquest objecte"
+msgstr "El rol accessible d'este objecte"
 
 #: atk/atkobject.c:321
 msgid "Accessible Layer"
@@ -109,7 +109,7 @@ msgstr "Capa accessible"
 
 #: atk/atkobject.c:322
 msgid "The accessible layer of this object"
-msgstr "La capa accessible d'aquest objecte"
+msgstr "La capa accessible d'este objecte"
 
 #: atk/atkobject.c:330
 msgid "Accessible MDI Value"
@@ -117,7 +117,7 @@ msgstr "Valor MDI accessible"
 
 #: atk/atkobject.c:331
 msgid "The accessible MDI value of this object"
-msgstr "El valor MDI accessible d'aquest objecte"
+msgstr "El valor MDI accessible d'este objecte"
 
 #: atk/atkobject.c:347
 msgid "Accessible Table Caption"
@@ -128,7 +128,7 @@ msgid ""
 "Is used to notify that the table caption has changed; this property should "
 "not be used. accessible-table-caption-object should be used instead"
 msgstr ""
-"S'utilitza per a notificar que el títol de la taula ha canviat; aquesta "
+"S'utilitza per a notificar que el títol de la taula ha canviat; esta "
 "propietat no s'ha d'utilitzar. S'ha d'utilitzar accessible-table-caption-"
 "object en el seu lloc"
 
