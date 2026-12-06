@@ -30,6 +30,12 @@
 
 #include "introspection.h"
 
+typedef struct
+{
+  gpointer action;
+  gint index;
+} DoActionClosure;
+
 static dbus_bool_t
 impl_get_Version (DBusMessageIter *iter, void *user_data)
 {
@@ -194,13 +200,23 @@ oom:
   return reply;
 }
 
+static gboolean
+do_action_idle_cb (void *user_data)
+{
+  DoActionClosure *closure = user_data;
+  atk_action_do_action (ATK_ACTION (closure->action), closure->index);
+  g_object_unref (closure->action);
+  g_free (closure);
+  return G_SOURCE_REMOVE;
+}
+
 static DBusMessage *
 impl_DoAction (DBusConnection *bus, DBusMessage *message, void *user_data)
 {
-  AtkAction *action = (AtkAction *) user_data;
   dbus_int32_t index;
   dbus_bool_t rv = TRUE;
   DBusMessage *reply;
+  DoActionClosure *closure;
 
   g_return_val_if_fail (ATK_IS_ACTION (user_data),
                         droute_not_yet_handled_error (message));
@@ -214,10 +230,12 @@ impl_DoAction (DBusConnection *bus, DBusMessage *message, void *user_data)
       dbus_message_append_args (reply, DBUS_TYPE_BOOLEAN, &rv,
                                 DBUS_TYPE_INVALID);
     }
-  dbus_connection_send (bus, reply, NULL);
-  dbus_message_unref (reply);
-  atk_action_do_action (action, index);
-  return NULL;
+
+  closure = g_new0 (DoActionClosure, 1);
+  closure->action = g_object_ref (user_data);
+  closure->index = index;
+  g_idle_add (do_action_idle_cb, closure);
+  return reply;
 }
 
 DRouteMethod methods[] = {
