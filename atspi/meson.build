@@ -154,7 +154,7 @@ pkgconfig.generate(
   name: 'atspi',
   description: 'Accessibility Technology software library',
   version: meson.project_version(),
-  requires: ['dbus-1', 'glib-2.0'],
+  requires: [libdbus_dep, glib_dep, gobject_dep],
   subdirs: 'at-spi-2.0',
   filebase: 'atspi-2',
 )
