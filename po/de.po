@@ -7,6 +7,7 @@
 # Wolfgang Stöggl <c72578@yahoo.de>, 2014.
 # Jürgen Benvenuti <gastornis@posteo.org>, 2022, 2024.
 # Philipp Kiemle <l10n@prly.mozmail.com>, 2025.
+# Emanuel Helms <emanuel@helmsaccess.de>, 2026.
 #
 # #-#-#-#-#  de.po (atk 1.5.4)  #-#-#-#-#
 # German atk translation.
@@ -19,9 +20,9 @@ msgid ""
 msgstr ""
 "Project-Id-Version: atk 1.5.4\n"
 "Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/at-spi2-core/issues/\n"
-"POT-Creation-Date: 2025-03-10 11:11+0000\n"
-"PO-Revision-Date: 2025-03-23 19:30+0100\n"
-"Last-Translator:Philipp Kiemle <l10n@prly.mozmail.com>\n"
+"POT-Creation-Date: 2026-11-09 13:06+0000\n"
+"PO-Revision-Date: 2026-11-23 12:00+0100\n"
+"Last-Translator: Emanuel Helms <emanuel@helmsaccess.de>\n"
 "Language-Team: German <gnome-de@gnome.org>\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -89,8 +90,8 @@ msgstr "Barrierefreies Eltern-Element"
 #: atk/atkobject.c:288
 msgid "Parent of the current accessible as returned by atk_object_get_parent()"
 msgstr ""
-"Eltern-Element des aktuellen barrierefreien wie von atk_object_get_parent() "
-"zurückgegeben"
+"Eltern-Element des aktuellen barrierefreien Objekts, wie von "
+"atk_object_get_parent() zurückgegeben"
 
 #: atk/atkobject.c:304
 msgid "Accessible Value"
@@ -126,7 +127,7 @@ msgstr "Der barrierefreie MDI-Wert dieses Objekts"
 
 #: atk/atkobject.c:347
 msgid "Accessible Table Caption"
-msgstr "Barrierefreie Tabellenüberschrift"
+msgstr "Barrierefreie Tabellenbeschriftung"
 
 #: atk/atkobject.c:348
 msgid ""
@@ -211,15 +212,16 @@ msgstr "Barrierefreie Kennung"
 
 #: atk/atkobject.c:441
 msgid "ID for the accessible; useful for automated testing"
-msgstr "Kennung für das barrierefreie. Nützlich für automatisiertes Testen"
+msgstr ""
+"Kennung für das barrierefreie Objekt; nützlich für automatisiertes Testen"
 
 #: atk/atkobject.c:447
 msgid "Help text"
-msgstr "Hilfettext"
+msgstr "Hilfetext"
 
 #: atk/atkobject.c:448
 msgid "Help text associated with the accessible"
-msgstr "Hilfetext des barrierefreien"
+msgstr "Hilfetext des barrierefreien Objekts"
 
 #. Translators: This string describes a range within value-related
 #. * widgets such as a password-strength meter. Note that what such a
@@ -370,489 +372,489 @@ msgstr "sehr gut"
 msgid "best"
 msgstr "am besten"
 
-#: atspi/atspi-component.c:352 atspi/atspi-misc.c:1234 atspi/atspi-value.c:123
+#: atspi/atspi-component.c:341 atspi/atspi-misc.c:1266 atspi/atspi-value.c:123
 msgid "The application no longer exists"
 msgstr "Die Anwendung existiert nicht mehr"
 
-#: atspi/atspi-misc.c:49
+#: atspi/atspi-misc.c:51
 msgid "invalid"
 msgstr "ungültig"
 
-#: atspi/atspi-misc.c:50
+#: atspi/atspi-misc.c:52
 msgid "accelerator label"
 msgstr "Kürzelbeschriftung"
 
-#: atspi/atspi-misc.c:51
+#: atspi/atspi-misc.c:53
 msgid "alert"
 msgstr "Alarm"
 
-#: atspi/atspi-misc.c:52
+#: atspi/atspi-misc.c:54
 msgid "animation"
 msgstr "Animation"
 
-#: atspi/atspi-misc.c:53
+#: atspi/atspi-misc.c:55
 msgid "arrow"
 msgstr "Pfeil"
 
-#: atspi/atspi-misc.c:54
+#: atspi/atspi-misc.c:56
 msgid "calendar"
 msgstr "Kalender"
 
-#: atspi/atspi-misc.c:55
+#: atspi/atspi-misc.c:57
 msgid "canvas"
 msgstr "Leinwand"
 
-#: atspi/atspi-misc.c:56
+#: atspi/atspi-misc.c:58
 msgid "check box"
 msgstr "Kontrollkästchen"
 
-#: atspi/atspi-misc.c:57
+#: atspi/atspi-misc.c:59
 msgid "check menu item"
 msgstr "Kontrollmenüobjekt"
 
-#: atspi/atspi-misc.c:58
+#: atspi/atspi-misc.c:60
 msgid "color chooser"
 msgstr "Farbwähler"
 
-#: atspi/atspi-misc.c:59
+#: atspi/atspi-misc.c:61
 msgid "column header"
 msgstr "Spaltenkopf"
 
-#: atspi/atspi-misc.c:60
+#: atspi/atspi-misc.c:62
 msgid "combo box"
 msgstr "Kombinationsfeld"
 
-#: atspi/atspi-misc.c:61
+#: atspi/atspi-misc.c:63
 msgid "dateeditor"
 msgstr "Datumseditor"
 
-#: atspi/atspi-misc.c:62
+#: atspi/atspi-misc.c:64
 msgid "desktop icon"
 msgstr "Desktop-Symbol"
 
-#: atspi/atspi-misc.c:63
+#: atspi/atspi-misc.c:65
 msgid "desktop frame"
 msgstr "Desktop-Rahmen"
 
-#: atspi/atspi-misc.c:64
+#: atspi/atspi-misc.c:66
 msgid "dial"
 msgstr "Drehknopf"
 
-#: atspi/atspi-misc.c:65
+#: atspi/atspi-misc.c:67
 msgid "dialog"
 msgstr "Dialog"
 
-#: atspi/atspi-misc.c:66
+#: atspi/atspi-misc.c:68
 msgid "directory pane"
 msgstr "Verzeichnisleiste"
 
-#: atspi/atspi-misc.c:67
+#: atspi/atspi-misc.c:69
 msgid "drawing area"
 msgstr "Zeichenfeld"
 
-#: atspi/atspi-misc.c:68
+#: atspi/atspi-misc.c:70
 msgid "file chooser"
 msgstr "Dateiwähler"
 
-#: atspi/atspi-misc.c:69
+#: atspi/atspi-misc.c:71
 msgid "filler"
 msgstr "Füller"
 
 #. I know it looks wrong but that is what Java returns
-#: atspi/atspi-misc.c:71
+#: atspi/atspi-misc.c:73
 msgid "fontchooser"
 msgstr "Schriftwähler"
 
-#: atspi/atspi-misc.c:72
+#: atspi/atspi-misc.c:74
 msgid "frame"
 msgstr "Rahmen"
 
-#: atspi/atspi-misc.c:73
+#: atspi/atspi-misc.c:75
 msgid "glass pane"
 msgstr "Glasleiste"
 
-#: atspi/atspi-misc.c:74
+#: atspi/atspi-misc.c:76
 msgid "html container"
 msgstr "HTML-Container"
 
-#: atspi/atspi-misc.c:75
+#: atspi/atspi-misc.c:77
 msgid "icon"
 msgstr "Symbol"
 
-#: atspi/atspi-misc.c:76
+#: atspi/atspi-misc.c:78
 msgid "image"
 msgstr "Bild"
 
-#: atspi/atspi-misc.c:77
+#: atspi/atspi-misc.c:79
 msgid "internal frame"
-msgstr "interner Rahmen"
+msgstr "Interner Rahmen"
 
-#: atspi/atspi-misc.c:78
+#: atspi/atspi-misc.c:80
 msgid "label"
 msgstr "Beschriftung"
 
-#: atspi/atspi-misc.c:79
+#: atspi/atspi-misc.c:81
 msgid "layered pane"
 msgstr "Schichtleiste"
 
-#: atspi/atspi-misc.c:80
+#: atspi/atspi-misc.c:82
 msgid "list"
 msgstr "Liste"
 
-#: atspi/atspi-misc.c:81
+#: atspi/atspi-misc.c:83
 msgid "list item"
 msgstr "Listenobjekt"
 
-#: atspi/atspi-misc.c:82
+#: atspi/atspi-misc.c:84
 msgid "menu"
 msgstr "Menü"
 
-#: atspi/atspi-misc.c:83
+#: atspi/atspi-misc.c:85
 msgid "menu bar"
 msgstr "Menüleiste"
 
-#: atspi/atspi-misc.c:84
+#: atspi/atspi-misc.c:86
 msgid "menu button"
 msgstr "Menüknopf"
 
-#: atspi/atspi-misc.c:85
+#: atspi/atspi-misc.c:87
 msgid "menu item"
 msgstr "Menüobjekt"
 
-#: atspi/atspi-misc.c:86
+#: atspi/atspi-misc.c:88
 msgid "option pane"
 msgstr "Optionsleiste"
 
-#: atspi/atspi-misc.c:87
+#: atspi/atspi-misc.c:89
 msgid "page tab"
 msgstr "Seitenreiter"
 
-#: atspi/atspi-misc.c:88
+#: atspi/atspi-misc.c:90
 msgid "page tab list"
 msgstr "Seitenreiter-Liste"
 
-#: atspi/atspi-misc.c:89
+#: atspi/atspi-misc.c:91
 msgid "panel"
 msgstr "Panel"
 
-#: atspi/atspi-misc.c:90
+#: atspi/atspi-misc.c:92
 msgid "password text"
 msgstr "Passworttext"
 
-#: atspi/atspi-misc.c:91
+#: atspi/atspi-misc.c:93
 msgid "popup menu"
 msgstr "Popup-Menü"
 
-#: atspi/atspi-misc.c:92
+#: atspi/atspi-misc.c:94
 msgid "progress bar"
 msgstr "Fortschrittsleiste"
 
-#: atspi/atspi-misc.c:93
+#: atspi/atspi-misc.c:95
 msgid "button"
 msgstr "Knopf"
 
-#: atspi/atspi-misc.c:94
+#: atspi/atspi-misc.c:96
 msgid "radio button"
-msgstr "Radioknopf"
+msgstr "Auswahlknopf"
 
-#: atspi/atspi-misc.c:95
+#: atspi/atspi-misc.c:97
 msgid "radio menu item"
 msgstr "Radiomenüobjekt"
 
-#: atspi/atspi-misc.c:96
+#: atspi/atspi-misc.c:98
 msgid "root pane"
 msgstr "Wurzelleiste"
 
-#: atspi/atspi-misc.c:97
+#: atspi/atspi-misc.c:99
 msgid "row header"
 msgstr "Zeilenkopf"
 
-#: atspi/atspi-misc.c:98
+#: atspi/atspi-misc.c:100
 msgid "scroll bar"
-msgstr "Rollbalken"
+msgstr "Bildlaufleiste"
 
-#: atspi/atspi-misc.c:99
+#: atspi/atspi-misc.c:101
 msgid "scroll pane"
 msgstr "Rollleiste"
 
-#: atspi/atspi-misc.c:100
+#: atspi/atspi-misc.c:102
 msgid "separator"
 msgstr "Trennlinie"
 
-#: atspi/atspi-misc.c:101
+#: atspi/atspi-misc.c:103
 msgid "slider"
-msgstr "Schieber"
+msgstr "Schieberegler"
 
-#: atspi/atspi-misc.c:102
+#: atspi/atspi-misc.c:104
 msgid "split pane"
 msgstr "geteilte Leiste"
 
-#: atspi/atspi-misc.c:103
+#: atspi/atspi-misc.c:105
 msgid "spin button"
 msgstr "Einstellknopf"
 
-#: atspi/atspi-misc.c:104
+#: atspi/atspi-misc.c:106
 msgid "statusbar"
 msgstr "Statusleiste"
 
-#: atspi/atspi-misc.c:105
+#: atspi/atspi-misc.c:107
 msgid "switch"
-msgstr "wechseln"
+msgstr "Schalter"
 
-#: atspi/atspi-misc.c:106
+#: atspi/atspi-misc.c:108
 msgid "table"
 msgstr "Tabelle"
 
-#: atspi/atspi-misc.c:107
+#: atspi/atspi-misc.c:109
 msgid "table cell"
 msgstr "Tabellenzelle"
 
-#: atspi/atspi-misc.c:108
+#: atspi/atspi-misc.c:110
 msgid "table column header"
 msgstr "Spaltenkopf einer Tabelle"
 
-#: atspi/atspi-misc.c:109
+#: atspi/atspi-misc.c:111
 msgid "table row header"
 msgstr "Zeilenkopf einer Tabelle"
 
-#: atspi/atspi-misc.c:110
+#: atspi/atspi-misc.c:112
 msgid "tear off menu item"
 msgstr "Objekt in Abrissmenü"
 
-#: atspi/atspi-misc.c:111
+#: atspi/atspi-misc.c:113
 msgid "terminal"
 msgstr "Terminal"
 
-#: atspi/atspi-misc.c:112
+#: atspi/atspi-misc.c:114
 msgid "text"
 msgstr "Text"
 
-#: atspi/atspi-misc.c:113
+#: atspi/atspi-misc.c:115
 msgid "toggle button"
-msgstr "Auslöseknopf"
+msgstr "Umschaltknopf"
 
-#: atspi/atspi-misc.c:114
+#: atspi/atspi-misc.c:116
 msgid "tool bar"
 msgstr "Werkzeugleiste"
 
-#: atspi/atspi-misc.c:115
+#: atspi/atspi-misc.c:117
 msgid "tool tip"
 msgstr "Minihilfe"
 
-#: atspi/atspi-misc.c:116
+#: atspi/atspi-misc.c:118
 msgid "tree"
 msgstr "Baum"
 
-#: atspi/atspi-misc.c:117
+#: atspi/atspi-misc.c:119
 msgid "tree table"
 msgstr "Baumtabelle"
 
-#: atspi/atspi-misc.c:118
+#: atspi/atspi-misc.c:120
 msgid "unknown"
 msgstr "unbekannt"
 
-#: atspi/atspi-misc.c:119
+#: atspi/atspi-misc.c:121
 msgid "viewport"
 msgstr "Sichtfeld"
 
-#: atspi/atspi-misc.c:120
+#: atspi/atspi-misc.c:122
 msgid "window"
 msgstr "Fenster"
 
-#: atspi/atspi-misc.c:121
+#: atspi/atspi-misc.c:123
 msgid "header"
 msgstr "Kopfzeile"
 
-#: atspi/atspi-misc.c:122
+#: atspi/atspi-misc.c:124
 msgid "footer"
 msgstr "Fußzeile"
 
-#: atspi/atspi-misc.c:123
+#: atspi/atspi-misc.c:125
 msgid "paragraph"
 msgstr "Absatz"
 
-#: atspi/atspi-misc.c:124
+#: atspi/atspi-misc.c:126
 msgid "ruler"
 msgstr "Lineal"
 
-#: atspi/atspi-misc.c:125
+#: atspi/atspi-misc.c:127
 msgid "application"
 msgstr "Anwendung"
 
-#: atspi/atspi-misc.c:126
+#: atspi/atspi-misc.c:128
 msgid "autocomplete"
 msgstr "Auto-Vervollständigung"
 
-#: atspi/atspi-misc.c:127
+#: atspi/atspi-misc.c:129
 msgid "edit bar"
 msgstr "Bearbeitungsleiste"
 
-#: atspi/atspi-misc.c:128
+#: atspi/atspi-misc.c:130
 msgid "embedded component"
 msgstr "eingebettete Komponente"
 
-#: atspi/atspi-misc.c:129
+#: atspi/atspi-misc.c:131
 msgid "entry"
 msgstr "Eingabefeld"
 
-#: atspi/atspi-misc.c:130
+#: atspi/atspi-misc.c:132
 msgid "chart"
 msgstr "Diagramm"
 
-#: atspi/atspi-misc.c:131
+#: atspi/atspi-misc.c:133
 msgid "caption"
 msgstr "Beschriftung"
 
-#: atspi/atspi-misc.c:132
+#: atspi/atspi-misc.c:134
 msgid "document frame"
 msgstr "Dokumenten-Rahmen"
 
-#: atspi/atspi-misc.c:133
+#: atspi/atspi-misc.c:135
 msgid "heading"
 msgstr "Überschrift"
 
-#: atspi/atspi-misc.c:134
+#: atspi/atspi-misc.c:136
 msgid "page"
 msgstr "Seite"
 
-#: atspi/atspi-misc.c:135
+#: atspi/atspi-misc.c:137
 msgid "section"
 msgstr "Abschnitt"
 
-#: atspi/atspi-misc.c:136
+#: atspi/atspi-misc.c:138
 msgid "redundant object"
 msgstr "Redundantes Objekt"
 
-#: atspi/atspi-misc.c:137
+#: atspi/atspi-misc.c:139
 msgid "form"
 msgstr "Formular"
 
-#: atspi/atspi-misc.c:138
-msgid "link"
-msgstr "Verknüpfung"
-
-#: atspi/atspi-misc.c:139
-msgid "input method window"
-msgstr "Fenster mit Eingabemöglichkeit"
-
 #: atspi/atspi-misc.c:140
+msgid "link"
+msgstr "Link"
+
+#: atspi/atspi-misc.c:141
+msgid "input method window"
+msgstr "Eingabemethoden-Fenster"
+
+#: atspi/atspi-misc.c:142
 msgid "table row"
 msgstr "Tabellenzeile"
 
-#: atspi/atspi-misc.c:141
+#: atspi/atspi-misc.c:143
 msgid "tree item"
 msgstr "Baumobjekt"
 
 # Bug 728557
-#: atspi/atspi-misc.c:142
+#: atspi/atspi-misc.c:144
 msgid "document spreadsheet"
 msgstr "Tabellendokument"
 
 # Bug 728557
-#: atspi/atspi-misc.c:143
+#: atspi/atspi-misc.c:145
 msgid "document presentation"
 msgstr "Präsentation"
 
 # Bug 728557
-#: atspi/atspi-misc.c:144
+#: atspi/atspi-misc.c:146
 msgid "document text"
 msgstr "Textdokument"
 
 # Bug 728557
-#: atspi/atspi-misc.c:145
+#: atspi/atspi-misc.c:147
 msgid "document web"
 msgstr "Internetseite"
 
 # Bug 728557
-#: atspi/atspi-misc.c:146
+#: atspi/atspi-misc.c:148
 msgid "document email"
 msgstr "E-Mail"
 
-#: atspi/atspi-misc.c:147
+#: atspi/atspi-misc.c:149
 msgid "comment"
 msgstr "Kommentar"
 
-#: atspi/atspi-misc.c:148
+#: atspi/atspi-misc.c:150
 msgid "list box"
 msgstr "Listenbox"
 
-#: atspi/atspi-misc.c:149
+#: atspi/atspi-misc.c:151
 msgid "grouping"
 msgstr "Gruppierung"
 
-#: atspi/atspi-misc.c:150
+#: atspi/atspi-misc.c:152
 msgid "image map"
 msgstr "Bildkarte"
 
-#: atspi/atspi-misc.c:151
+#: atspi/atspi-misc.c:153
 msgid "notification"
 msgstr "Benachrichtigung"
 
-#: atspi/atspi-misc.c:152
+#: atspi/atspi-misc.c:154
 msgid "info bar"
-msgstr "Statusleiste"
+msgstr "Infoleiste"
 
-#: atspi/atspi-misc.c:153
+#: atspi/atspi-misc.c:155
 msgid "level bar"
 msgstr "Pegelbalken"
 
-#: atspi/atspi-misc.c:154
+#: atspi/atspi-misc.c:156
 msgid "title bar"
 msgstr "Titelleiste"
 
-#: atspi/atspi-misc.c:155
+#: atspi/atspi-misc.c:157
 msgid "block quote"
 msgstr "Blockzitat"
 
-#: atspi/atspi-misc.c:156
+#: atspi/atspi-misc.c:158
 msgid "audio"
 msgstr "Audio"
 
-#: atspi/atspi-misc.c:157
+#: atspi/atspi-misc.c:159
 msgid "video"
 msgstr "Video"
 
-#: atspi/atspi-misc.c:158
+#: atspi/atspi-misc.c:160
 msgid "definition"
 msgstr "Definition"
 
-#: atspi/atspi-misc.c:159
+#: atspi/atspi-misc.c:161
 msgid "article"
 msgstr "Artikel"
 
-#: atspi/atspi-misc.c:160
+#: atspi/atspi-misc.c:162
 msgid "landmark"
 msgstr "Orientierungshilfe"
 
-#: atspi/atspi-misc.c:161
+#: atspi/atspi-misc.c:163
 msgid "log"
 msgstr "Protokoll"
 
-#: atspi/atspi-misc.c:162
-msgid "marquee"
-msgstr "Markise"
-
-#: atspi/atspi-misc.c:163
-msgid "math"
-msgstr "Mathematik"
-
 #: atspi/atspi-misc.c:164
+msgid "marquee"
+msgstr "Laufschrift"
+
+#: atspi/atspi-misc.c:165
+msgid "math"
+msgstr "Mathematischer Ausdruck"
+
+#: atspi/atspi-misc.c:166
 msgid "rating"
 msgstr "Bewertung"
 
-#: atspi/atspi-misc.c:165
+#: atspi/atspi-misc.c:167
 msgid "timer"
-msgstr "Rückwärtszähler"
+msgstr "Zeitgeber"
 
-#: atspi/atspi-misc.c:166
+#: atspi/atspi-misc.c:168
 msgid "description list"
 msgstr "Beschreibungsliste"
 
-#: atspi/atspi-misc.c:167
+#: atspi/atspi-misc.c:169
 msgid "description term"
 msgstr "Beschreibungsbegriff"
 
-#: atspi/atspi-misc.c:168
+#: atspi/atspi-misc.c:170
 msgid "description value"
 msgstr "Beschreibungswert"
 
