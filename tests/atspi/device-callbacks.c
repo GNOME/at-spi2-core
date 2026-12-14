@@ -25,8 +25,27 @@ struct _Grab
 {
   guint id;
   gint calls;
+  gint destroyed;
   Grab *other;
 };
+
+/* Every Grab passed to the device as user data */
+static GPtrArray *known_grabs;
+
+/* Set while a callback changes the device or its grabs */
+static gboolean in_callback;
+
+static void
+grab_destroyed (gpointer data)
+{
+  Grab *grab;
+
+  /* The argument must be the user data; check it before using it */
+  g_assert_true (g_ptr_array_find (known_grabs, data, NULL));
+  grab = data;
+  g_assert_false (in_callback);
+  grab->destroyed++;
+}
 
 static void
 count_callback (AtspiDevice *device, gboolean pressed, guint keycode, guint keysym, guint modifiers, const gchar *keystring, void *user_data)
@@ -51,7 +70,9 @@ unref_device_callback (AtspiDevice *device, gboolean pressed, guint keycode, gui
   Grab *grab = user_data;
 
   grab->calls++;
+  in_callback = TRUE;
   g_object_unref (device);
+  in_callback = FALSE;
 }
 
 static void
@@ -60,7 +81,9 @@ remove_self_callback (AtspiDevice *device, gboolean pressed, guint keycode, guin
   Grab *grab = user_data;
 
   grab->calls++;
+  in_callback = TRUE;
   atspi_device_remove_key_grab (device, grab->id);
+  in_callback = FALSE;
 }
 
 static void
@@ -71,7 +94,9 @@ remove_other_callback (AtspiDevice *device, gboolean pressed, guint keycode, gui
   grab->calls++;
   if (grab->other->id)
     {
+      in_callback = TRUE;
       atspi_device_remove_key_grab (device, grab->other->id);
+      in_callback = FALSE;
       grab->other->id = 0;
     }
 }
@@ -83,7 +108,8 @@ add_grab (AtspiDevice *device, AtspiKeyCallback callback, Grab *grab)
 
   kd.keycode = KEYCODE;
   kd.modifiers = MODIFIERS;
-  grab->id = atspi_device_add_key_grab (device, &kd, callback, grab, NULL);
+  g_ptr_array_add (known_grabs, grab);
+  grab->id = atspi_device_add_key_grab (device, &kd, callback, grab, grab_destroyed);
   g_assert_cmpuint (grab->id, !=, 0);
   return grab->id;
 }
@@ -143,12 +169,16 @@ test_grab_removes_itself (void)
 
   g_assert_true (atspi_device_notify_key (device, TRUE, KEYCODE, 0, MODIFIERS, ""));
   g_assert_cmpint (first.calls, ==, 1);
+  g_assert_cmpint (first.destroyed, ==, 1);
   g_assert_cmpint (second.calls, ==, 1);
 
   g_assert_true (atspi_device_notify_key (device, TRUE, KEYCODE, 0, MODIFIERS, ""));
   g_assert_cmpint (first.calls, ==, 1);
+  g_assert_cmpint (first.destroyed, ==, 1);
   g_assert_cmpint (second.calls, ==, 2);
 
+  atspi_device_remove_key_grab (device, second.id);
+  g_assert_cmpint (second.destroyed, ==, 1);
   g_object_unref (device);
 }
 
@@ -162,10 +192,17 @@ test_grab_removes_later_grab (void)
   add_grab (device, remove_other_callback, &first);
   add_grab (device, count_callback, &second);
 
-  /* The second grab is removed before its turn and is not called */
+  /* The second grab is removed before its turn and is not called. Its
+   * destroy notify runs once, after the dispatch. */
   g_assert_true (atspi_device_notify_key (device, TRUE, KEYCODE, 0, MODIFIERS, ""));
   g_assert_cmpint (first.calls, ==, 1);
   g_assert_cmpint (second.calls, ==, 0);
+  g_assert_cmpint (second.destroyed, ==, 1);
+
+  g_assert_true (atspi_device_notify_key (device, TRUE, KEYCODE, 0, MODIFIERS, ""));
+  g_assert_cmpint (first.calls, ==, 2);
+  g_assert_cmpint (second.calls, ==, 0);
+  g_assert_cmpint (second.destroyed, ==, 1);
 
   g_object_unref (device);
 }
@@ -195,6 +232,7 @@ int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
+  known_grabs = g_ptr_array_new ();
 
   g_test_add_func ("/device/grab-unrefs-device", test_grab_unrefs_device);
   g_test_add_func ("/device/watcher-unrefs-device", test_watcher_unrefs_device);

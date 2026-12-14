@@ -89,7 +89,7 @@ key_grab_unref (AtspiKeyGrab *grab)
     return;
 
   if (grab->callback_destroyed)
-    (*grab->callback_destroyed) (grab->callback);
+    (*grab->callback_destroyed) (grab->callback_data);
   g_free (grab);
 }
 
