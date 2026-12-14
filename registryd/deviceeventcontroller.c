@@ -482,7 +482,7 @@ keylist_clone (GSList *s)
 
   for (l = s; l; l = g_slist_next (l))
     {
-      Accessibility_KeyDefinition *kd = (Accessibility_KeyDefinition *) g_malloc (sizeof (Accessibility_KeyDefinition));
+      Accessibility_KeyDefinition *kd = g_new0 (Accessibility_KeyDefinition, 1);
       if (kd)
         {
           Accessibility_KeyDefinition *kds = (Accessibility_KeyDefinition *) l->data;
@@ -1210,7 +1210,7 @@ impl_register_keystroke_listener (DBusMessage *message, SpiDEController *control
   dbus_message_iter_recurse (&iter, &iter_array);
   while (dbus_message_iter_get_arg_type (&iter_array) != DBUS_TYPE_INVALID)
     {
-      Accessibility_KeyDefinition *kd = (Accessibility_KeyDefinition *) g_malloc (sizeof (Accessibility_KeyDefinition));
+      Accessibility_KeyDefinition *kd = g_new0 (Accessibility_KeyDefinition, 1);
       if (!spi_dbus_message_iter_get_struct (&iter_array, DBUS_TYPE_INT32, &kd->keycode, DBUS_TYPE_INT32, &kd->keysym, DBUS_TYPE_STRING, &keystring, DBUS_TYPE_INVALID))
         {
           g_free (kd);
@@ -1333,7 +1333,7 @@ impl_deregister_keystroke_listener (DBusMessage *message, SpiDEController *contr
   dbus_message_iter_recurse (&iter, &iter_array);
   while (dbus_message_iter_get_arg_type (&iter_array) != DBUS_TYPE_INVALID)
     {
-      Accessibility_KeyDefinition *kd = (Accessibility_KeyDefinition *) g_malloc (sizeof (Accessibility_KeyDefinition));
+      Accessibility_KeyDefinition *kd = g_new0 (Accessibility_KeyDefinition, 1);
       char *keystring;
 
       if (!spi_dbus_message_iter_get_struct (&iter_array, DBUS_TYPE_INT32, &kd->keycode, DBUS_TYPE_INT32, &kd->keysym, DBUS_TYPE_STRING, &keystring, DBUS_TYPE_INVALID))
