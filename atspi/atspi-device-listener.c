@@ -391,7 +391,10 @@ _atspi_dbus_handle_DeviceEvent (DBusConnection *bus, DBusMessage *message)
   klass = ATSPI_DEVICE_LISTENER_GET_CLASS (listener);
   if (klass->device_event)
     {
+      /* A callback may drop the last reference to the listener */
+      g_object_ref (listener);
       retval = (*klass->device_event) (listener, &event);
+      g_object_unref (listener);
       if (retval != 0 && retval != 1)
         {
           g_warning ("AT-SPI: device event handler returned %d; should be 0 or 1", retval);
