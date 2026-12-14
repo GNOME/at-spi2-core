@@ -261,14 +261,18 @@ atspi_register_keystroke_listener (AtspiDeviceListener *listener,
  *        requested, or %NULL
  *        to indicate that all keycodes and keyvals for the specified
  *        modifier set are to be included.
- * @modmask:  the key modifier mask for which this listener is to be
- *            'deregistered' (of type #AtspiKeyMaskType).
+ * @modmask:  the key modifier mask that was requested (of type
+ *            #AtspiKeyMaskType).
  * @event_types: an #AtspiKeyMaskType mask indicating which
  *             types of key events were requested (%ATSPI_KEY_PRESSED, etc.).
  * @error: (allow-none): a pointer to a %NULL #GError pointer, or %NULL
  *
- * Removes a keystroke event listener from the registry's listener queue,
- *            ceasing notification of events with modifiers matching @modmask.
+ * Removes a keystroke event listener from the registry's listener queue.
+ *            All registrations of @listener are removed, including those
+ *            made with a different key set, modifier mask or event types.
+ *            @key_set, @modmask and @event_types do not restrict which
+ *            registrations are removed; the registry only reports them
+ *            when it announces the removal.
  *
  * Returns: %TRUE if successful, otherwise %FALSE.
  **/
