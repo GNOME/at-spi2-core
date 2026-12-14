@@ -21,6 +21,9 @@
 #
 # * registry - A dbus.proxies.ProxyObject for the registry's root object.  This automatically
 #   depends on a session_manager fixture to control its lifetime.
+#
+# * a11y_connection - A function that opens a new connection to the accessibility bus.  The
+#   connections are closed at fixture teardown time.
 
 import pytest
 import dbus
@@ -86,3 +89,20 @@ def registry_registry(main_loop, session_manager):
     a11y_bus = dbus.bus.BusConnection(a11y_address)
 
     return a11y_bus.get_object('org.a11y.atspi.Registry', '/org/a11y/atspi/registry')
+
+@pytest.fixture
+def a11y_connection(main_loop, session_manager):
+    # Returns a function that opens a new connection to the accessibility bus;
+    # the connections are closed when the test ends.
+    address = get_accesssibility_bus_address()
+    connections = []
+
+    def connect(**kwargs):
+        bus = dbus.bus.BusConnection(address, **kwargs)
+        connections.append(bus)
+        return bus
+
+    yield connect
+
+    for bus in connections:
+        bus.close()

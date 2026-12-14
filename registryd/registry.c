@@ -374,7 +374,9 @@ handle_disconnection (SpiRegistry *registry, DBusMessage *message)
                              DBUS_TYPE_STRING, &new,
                              DBUS_TYPE_INVALID))
     {
-      if (*old != '\0' && *new == '\0')
+      /* Only the disappearance of a client's unique name means that the
+       * client has left the bus; it may release a well-known name and stay */
+      if (*old != '\0' && *new == '\0' && !strcmp (name, old))
         {
           /* Remove all children with the application name the same as the disconnected application. */
           guint i;
