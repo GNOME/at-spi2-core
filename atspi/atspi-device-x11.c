@@ -25,6 +25,7 @@
 
 #include <X11/XKBlib.h>
 #include <X11/Xlib.h>
+#include <X11/Xlibint.h>
 #include <X11/Xutil.h>
 #include <X11/extensions/XInput2.h>
 #ifdef HAVE_XRES
@@ -583,15 +584,14 @@ set_foreign_grab (AtspiDeviceX11 *x11_device, gboolean foreign_grab)
   queue_key_listener_update (x11_device);
 }
 
-static Display *trapped_display;
-static int (*untrapped_error_handler) (Display *, XErrorEvent *);
-
-static int
-ignore_bad_window (Display *display, XErrorEvent *error)
+/* The windows that the device grabs keys on and watches for focus changes
+ * belong to other clients and may be destroyed at any time, so requests
+ * for them can fail with BadWindow. Drop these errors on the device's own
+ * display connection; the default error handler would exit the process. */
+static Bool
+drop_bad_window (Display *display, XErrorEvent *event, xError *error)
 {
-  if (display == trapped_display && error->error_code == BadWindow)
-    return 0;
-  return untrapped_error_handler (display, error);
+  return False;
 }
 
 static void
@@ -608,15 +608,8 @@ select_focus_events (AtspiDeviceX11 *x11_device, Window window, long event_mask)
 static void
 watch_focused_window (AtspiDeviceX11 *x11_device, Window old_window, Window new_window)
 {
-  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
-
-  XSync (priv->display, False);
-  trapped_display = priv->display;
-  untrapped_error_handler = XSetErrorHandler (ignore_bad_window);
   select_focus_events (x11_device, old_window, NoEventMask);
   select_focus_events (x11_device, new_window, FocusChangeMask);
-  XSync (priv->display, False);
-  XSetErrorHandler (untrapped_error_handler);
 }
 
 /* An active keyboard grab sends the focused window FocusOut with mode
@@ -1057,6 +1050,7 @@ atspi_device_x11_init (AtspiDeviceX11 *device)
 
   priv->display = XOpenDisplay ("");
   g_return_if_fail (priv->display != NULL);
+  XESetWireToError (priv->display, BadWindow, drop_bad_window);
   priv->root_window = DefaultRootWindow (priv->display);
   XGetInputFocus (priv->display, &priv->focused_window, &focus_revert);
 
