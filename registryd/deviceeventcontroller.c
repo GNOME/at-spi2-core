@@ -649,14 +649,6 @@ spi_controller_register_global_keygrabs (SpiDEController *controller,
 }
 
 static void
-spi_controller_deregister_global_keygrabs (SpiDEController *controller,
-                                           DEControllerKeyListener *key_listener)
-{
-  handle_keygrab (controller, key_listener, _deregister_keygrab);
-  spi_controller_update_key_grabs (controller, NULL);
-}
-
-static void
 append_keystroke_listener (DBusMessageIter *iter, DEControllerKeyListener *listener)
 {
   dbus_uint32_t d_uint;
@@ -1253,7 +1245,7 @@ impl_register_keystroke_listener (DBusMessage *message, SpiDEController *control
 
 typedef struct
 {
-  DBusConnection *bus;
+  SpiDEController *controller;
   DEControllerListener *listener;
 } RemoveListenerClosure;
 
@@ -1261,35 +1253,19 @@ static SpiReEntrantContinue
 remove_listener_cb (GList *const *list,
                     gpointer user_data)
 {
-  DEControllerListener *listener = (*list)->data;
+  DEControllerKeyListener *key_listener = (*list)->data;
+  DEControllerListener *listener = &key_listener->listener;
   RemoveListenerClosure *ctx = user_data;
 
   if (!strcmp (ctx->listener->bus_name, listener->bus_name) &&
       !strcmp (ctx->listener->path, listener->path))
     {
+      /* Release the global key grabs of this registration only */
+      if (key_listener->mode->global)
+        handle_keygrab (ctx->controller, key_listener, _deregister_keygrab);
       spi_re_entrant_list_delete_link (list);
-      spi_dbus_remove_disconnect_match (ctx->bus, listener->bus_name);
+      spi_dbus_remove_disconnect_match (ctx->controller->bus, listener->bus_name);
       spi_dec_listener_free (listener);
-    }
-
-  return SPI_RE_ENTRANT_CONTINUE;
-}
-
-static SpiReEntrantContinue
-copy_key_listener_cb (GList *const *list,
-                      gpointer user_data)
-{
-  DEControllerKeyListener *key_listener = (*list)->data;
-  RemoveListenerClosure *ctx = user_data;
-
-  if (!strcmp (ctx->listener->bus_name, key_listener->listener.bus_name) &&
-      !strcmp (ctx->listener->path, key_listener->listener.path))
-    {
-      /* TODO: FIXME aggregate keys in case the listener is registered twice */
-      DEControllerKeyListener *ctx_key_listener =
-          (DEControllerKeyListener *) ctx->listener;
-      keylist_free (ctx_key_listener->keys);
-      ctx_key_listener->keys = keylist_clone (key_listener->keys);
     }
 
   return SPI_RE_ENTRANT_CONTINUE;
@@ -1301,22 +1277,14 @@ spi_deregister_controller_key_listener (SpiDEController *controller,
 {
   RemoveListenerClosure ctx;
 
-  ctx.bus = controller->bus;
+  ctx.controller = controller;
   ctx.listener = (DEControllerListener *) spi_key_listener_clone (key_listener);
 
   notify_keystroke_listener (controller, key_listener, FALSE);
 
-  /* special case, copy keyset from existing controller list entry */
-  if (g_slist_length (key_listener->keys) == 0)
-    {
-      spi_re_entrant_list_foreach (&controller->key_listeners,
-                                   copy_key_listener_cb, &ctx);
-    }
-
-  spi_controller_deregister_global_keygrabs (controller, key_listener);
-
   spi_re_entrant_list_foreach (&controller->key_listeners,
                                remove_listener_cb, &ctx);
+  spi_controller_update_key_grabs (controller, NULL);
 
   spi_key_listener_clone_free ((DEControllerKeyListener *) ctx.listener);
 }
