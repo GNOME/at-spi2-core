@@ -36,6 +36,20 @@ static gboolean poll_mouse_idle (gpointer data);
 #endif
 
 #define ATSPI_VIRTUAL_MODIFIER_MASK 0x0000f000
+#define KEY_LISTENER_EVENT_TYPES ((1 << ATSPI_KEY_PRESSED_EVENT) | (1 << ATSPI_KEY_RELEASED_EVENT))
+#define N_KEY_RECORDS 16
+/* atk-bridge lets a key pass if the registry does not reply within 500 ms */
+#define KEY_REPLY_DEADLINE_USEC (400 * G_TIME_SPAN_MILLISECOND)
+
+typedef struct
+{
+  guint keycode;
+  guint32 press_time;
+  guint32 release_time;
+  gint64 recorded;
+  gboolean matched;
+  gboolean consumed;
+} AtspiX11KeyRecord;
 
 typedef struct _AtspiDeviceX11Private AtspiDeviceX11Private;
 struct _AtspiDeviceX11Private
@@ -54,6 +68,12 @@ struct _AtspiDeviceX11Private
   gboolean pointer_monitor_enabled;
   AtspiPoint last_mouse_pos;
   guint cached_physical_mods;
+  gboolean foreign_grab;
+  AtspiDeviceListener *key_listener;
+  gboolean key_listener_registered;
+  guint key_listener_idle;
+  AtspiX11KeyRecord key_records[N_KEY_RECORDS];
+  guint next_key_record;
 };
 
 GObjectClass *device_x11_parent_class;
@@ -209,23 +229,46 @@ grab_key_aux (AtspiDeviceX11 *x11_device, Window window, int keycode, int modmas
   return (ret == 0);
 }
 
+/* Gets the modifier masks with which grab_key () grabs a key, so that Caps
+ * Lock and, except for keypad keys, Num Lock may be on */
+static guint
+get_grab_masks (AtspiDeviceX11 *x11_device, int keycode, int modmask, int *masks)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  guint n = 0;
+
+  masks[n++] = modmask;
+  if (!(modmask & LockMask))
+    masks[n++] = modmask | LockMask;
+  if (!_atspi_key_is_on_keypad (keycode) && !(modmask & priv->numlock_physical_mask))
+    {
+      masks[n++] = modmask | priv->numlock_physical_mask;
+      if (!(modmask & LockMask))
+        masks[n++] = modmask | LockMask | priv->numlock_physical_mask;
+    }
+  return n;
+}
+
 static gboolean
 grab_key (AtspiDeviceX11 *x11_device, Window window, int keycode, int modmask)
 {
-  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
-  gboolean include_numlock = !_atspi_key_is_on_keypad (keycode);
+  int masks[4];
+  guint i, n = get_grab_masks (x11_device, keycode, modmask, masks);
   gboolean ret = FALSE;
 
-  ret |= grab_key_aux (x11_device, window, keycode, modmask);
-  if (!(modmask & LockMask))
-    ret |= grab_key_aux (x11_device, window, keycode, modmask | LockMask);
-  if (include_numlock && !(modmask & priv->numlock_physical_mask))
-    {
-      ret |= grab_key_aux (x11_device, window, keycode, modmask | priv->numlock_physical_mask);
-      if (!(modmask & LockMask))
-        ret |= grab_key_aux (x11_device, window, keycode, modmask | LockMask | priv->numlock_physical_mask);
-    }
+  for (i = 0; i < n; i++)
+    ret |= grab_key_aux (x11_device, window, keycode, masks[i]);
   return ret;
+}
+
+static gint
+get_grab_keycode (AtspiDeviceX11 *x11_device, AtspiX11KeyGrab *grab)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+
+  if (grab->kd->keysym != 0)
+    return XKeysymToKeycode (priv->display, grab->kd->keysym);
+  return grab->kd->keycode;
 }
 
 static gboolean
@@ -233,21 +276,13 @@ enable_key_grab (AtspiDeviceX11 *x11_device, AtspiX11KeyGrab *grab)
 {
   AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
   gboolean ret;
-  gint grab_keycode;
 
   g_return_val_if_fail (priv->display != NULL, FALSE);
 
   if (grab_has_active_duplicate (x11_device, grab))
     ret = TRUE;
   else
-    {
-      if (grab->kd->keysym != 0)
-        grab_keycode = XKeysymToKeycode (priv->display, grab->kd->keysym);
-      else
-        grab_keycode = grab->kd->keycode;
-
-      ret = grab_key (x11_device, priv->focused_window, grab_keycode, grab->kd->modifiers & ~ATSPI_VIRTUAL_MODIFIER_MASK);
-    }
+    ret = grab_key (x11_device, priv->focused_window, get_grab_keycode (x11_device, grab), grab->kd->modifiers & ~ATSPI_VIRTUAL_MODIFIER_MASK);
   grab->enabled = TRUE;
   grab->window = priv->focused_window;
   return ret;
@@ -285,7 +320,6 @@ static void
 disable_key_grab (AtspiDeviceX11 *x11_device, AtspiX11KeyGrab *grab)
 {
   AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
-  gint grab_keycode;
 
   g_return_if_fail (priv->display != NULL);
 
@@ -297,11 +331,326 @@ disable_key_grab (AtspiDeviceX11 *x11_device, AtspiX11KeyGrab *grab)
   if (grab_has_active_duplicate (x11_device, grab))
     return;
 
-  if (grab->kd->keysym != 0)
-    grab_keycode = XKeysymToKeycode (priv->display, grab->kd->keysym);
-  else
-    grab_keycode = grab->kd->keycode;
-  ungrab_key (x11_device, grab->window, grab_keycode, grab->kd->modifiers & ~ATSPI_VIRTUAL_MODIFIER_MASK);
+  ungrab_key (x11_device, grab->window, get_grab_keycode (x11_device, grab), grab->kd->modifiers & ~ATSPI_VIRTUAL_MODIFIER_MASK);
+}
+
+static void refresh_key_grabs (AtspiDeviceX11 *x11_device);
+static gboolean do_event_dispatch (gpointer user_data);
+
+/* Passive key grabs do not take effect while another client has actively
+ * grabbed the keyboard, as a menu does while it is open.  The keys then go
+ * to that client.  A toolkit's accessibility bridge passes each key event
+ * to the registry before handling it, so while such a grab is active, a
+ * key listener lets the keys that match our grabs be consumed there. */
+
+/* Records each press of a grabbed key during another client's grab when
+ * its XInput event arrives, with whether it matches an enabled grab, since
+ * the registry asks only later, when the grab state may have changed.  A
+ * release is assigned to the last press of its key, also after the grab
+ * has ended. */
+static void
+record_key_event (AtspiDeviceX11 *x11_device, gboolean pressed, gint keycode, guint32 time, guint state)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  AtspiX11KeyRecord *record;
+  gboolean grabbed = FALSE;
+  gboolean matched = FALSE;
+  GSList *l;
+  guint i;
+
+  if (!pressed)
+    {
+      for (i = 1; i <= N_KEY_RECORDS; i++)
+        {
+          record = &priv->key_records[(priv->next_key_record + N_KEY_RECORDS - i) % N_KEY_RECORDS];
+          if (record->keycode == keycode)
+            {
+              if (!record->release_time)
+                record->release_time = time;
+              return;
+            }
+        }
+      return;
+    }
+
+  /* The FocusOut that starts the grab precedes its key events */
+  if (!priv->foreign_grab)
+    return;
+
+  for (l = priv->key_grabs; l; l = l->next)
+    {
+      AtspiX11KeyGrab *grab = l->data;
+      int masks[4];
+      guint n;
+
+      if (get_grab_keycode (x11_device, grab) != keycode)
+        continue;
+      grabbed = TRUE;
+      n = get_grab_masks (x11_device, keycode, grab->kd->modifiers & ~ATSPI_VIRTUAL_MODIFIER_MASK, masks);
+      for (i = 0; i < n; i++)
+        if (grab->enabled && masks[i] == state)
+          matched = TRUE;
+    }
+  if (!grabbed)
+    return;
+
+  record = &priv->key_records[priv->next_key_record];
+  priv->next_key_record = (priv->next_key_record + 1) % N_KEY_RECORDS;
+  record->keycode = keycode;
+  record->press_time = time;
+  record->release_time = 0;
+  record->recorded = g_get_monotonic_time ();
+  record->matched = matched;
+  record->consumed = FALSE;
+}
+
+/* Toolkits that pass on the X server time of a key event, as GTK does, are
+ * supported.  Qt passes the current time instead, so its keys are not
+ * reliably consumed. */
+static AtspiX11KeyRecord *
+find_key_record (AtspiDeviceX11 *x11_device, const AtspiDeviceEvent *event)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  guint i;
+
+  /* A release time of 0 marks a key that has not been released */
+  if (event->timestamp == CurrentTime)
+    return NULL;
+
+  for (i = 0; i < N_KEY_RECORDS; i++)
+    {
+      AtspiX11KeyRecord *record = &priv->key_records[i];
+      guint32 time = (event->type == ATSPI_KEY_PRESSED_EVENT) ? record->press_time : record->release_time;
+
+      if (record->keycode == event->hw_code && time == event->timestamp)
+        return record;
+    }
+
+  return NULL;
+}
+
+static gboolean
+key_listener_cb (AtspiDeviceEvent *event, void *user_data)
+{
+  AtspiDeviceX11 *x11_device = ATSPI_DEVICE_X11 (user_data);
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  AtspiX11KeyRecord *record;
+  gboolean consumed;
+
+  /* The key itself is reported through the XInput events selected on the
+   * root window; only decide whether the toolkit drops it.  Handling the
+   * X events runs callbacks that may drop the last reference. */
+  g_object_ref (x11_device);
+  record = find_key_record (x11_device, event);
+  if (!record)
+    {
+      /* Handle the X events that were sent before the toolkit's request */
+      XSync (priv->display, False);
+      do_event_dispatch (x11_device);
+      record = find_key_record (x11_device, event);
+    }
+  /* A toolkit that has stopped waiting for the reply handles the press
+   * itself and then needs its release.  The time is measured from when the
+   * X event was handled here, so an earlier delay is not noticed. */
+  if (record && event->type == ATSPI_KEY_PRESSED_EVENT)
+    record->consumed = (record->matched &&
+                        g_get_monotonic_time () - record->recorded < KEY_REPLY_DEADLINE_USEC);
+  consumed = (record && record->consumed);
+
+  g_object_unref (x11_device);
+  g_boxed_free (ATSPI_TYPE_DEVICE_EVENT, event);
+  return consumed;
+}
+
+static void
+add_key_to_set (GArray **key_set, gint keycode)
+{
+  AtspiKeyDefinition kd = { 0 };
+  guint i;
+
+  if (!*key_set)
+    *key_set = g_array_new (FALSE, FALSE, sizeof (AtspiKeyDefinition));
+
+  for (i = 0; i < (*key_set)->len; i++)
+    if (g_array_index (*key_set, AtspiKeyDefinition, i).keycode == keycode)
+      return;
+
+  kd.keycode = keycode;
+  g_array_append_val (*key_set, kd);
+}
+
+/* Registers the listener for the keycodes and modifier masks of all grabs,
+ * as grab_key () grabs them, including grabs that are disabled because
+ * their virtual modifier is not held, so that most other keys are not
+ * passed on to us. */
+static void
+register_key_listener (AtspiDeviceX11 *x11_device)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  GArray *key_sets[256] = { NULL };
+  GSList *l;
+  guint i;
+
+  for (l = priv->key_grabs; l; l = l->next)
+    {
+      AtspiX11KeyGrab *grab = l->data;
+      gint keycode = get_grab_keycode (x11_device, grab);
+      int masks[4];
+      guint n;
+
+      if (keycode == 0)
+        continue;
+      n = get_grab_masks (x11_device, keycode, grab->kd->modifiers & ~ATSPI_VIRTUAL_MODIFIER_MASK, masks);
+      for (i = 0; i < n; i++)
+        add_key_to_set (&key_sets[masks[i] & 0xff], keycode);
+    }
+
+  for (i = 0; i < G_N_ELEMENTS (key_sets); i++)
+    {
+      if (!key_sets[i])
+        continue;
+      atspi_register_keystroke_listener (priv->key_listener, key_sets[i], i,
+                                         KEY_LISTENER_EVENT_TYPES,
+                                         ATSPI_KEYLISTENER_SYNCHRONOUS | ATSPI_KEYLISTENER_CANCONSUME,
+                                         NULL);
+      g_array_unref (key_sets[i]);
+      priv->key_listener_registered = TRUE;
+    }
+}
+
+static void
+unregister_key_listener (AtspiDeviceX11 *x11_device)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+
+  if (!priv->key_listener_registered)
+    return;
+
+  /* The registry removes all registrations of the listener at once */
+  atspi_deregister_keystroke_listener (priv->key_listener, NULL, 0,
+                                       KEY_LISTENER_EVENT_TYPES, NULL);
+  priv->key_listener_registered = FALSE;
+}
+
+static gboolean
+update_key_listener (gpointer user_data)
+{
+  AtspiDeviceX11 *x11_device = user_data;
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+
+  priv->key_listener_idle = 0;
+  unregister_key_listener (x11_device);
+  if (priv->foreign_grab)
+    register_key_listener (x11_device);
+  return G_SOURCE_REMOVE;
+}
+
+/* Updates the listener from a high priority idle callback, so that the
+ * changes made while handling a batch of X events, such as the FocusOut and
+ * FocusIn of one of our own grabs, cause at most one update. */
+static void
+queue_key_listener_update (AtspiDeviceX11 *x11_device)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+
+  /* The listener is gone once finalization has started */
+  if (priv->key_listener_idle || !priv->key_listener)
+    return;
+
+  priv->key_listener_idle = g_idle_add_full (G_PRIORITY_HIGH, update_key_listener,
+                                             x11_device, NULL);
+  g_source_set_name_by_id (priv->key_listener_idle, "[at-spi2-core] update_key_listener");
+}
+
+static void
+key_grabs_changed (AtspiDeviceX11 *x11_device)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+
+  if (priv->foreign_grab)
+    queue_key_listener_update (x11_device);
+}
+
+static void
+set_foreign_grab (AtspiDeviceX11 *x11_device, gboolean foreign_grab)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+
+  if (priv->foreign_grab == foreign_grab)
+    return;
+
+  priv->foreign_grab = foreign_grab;
+  queue_key_listener_update (x11_device);
+}
+
+static Display *trapped_display;
+static int (*untrapped_error_handler) (Display *, XErrorEvent *);
+
+static int
+ignore_bad_window (Display *display, XErrorEvent *error)
+{
+  if (display == trapped_display && error->error_code == BadWindow)
+    return 0;
+  return untrapped_error_handler (display, error);
+}
+
+static void
+select_focus_events (AtspiDeviceX11 *x11_device, Window window, long event_mask)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+
+  if (window != None && window != PointerRoot && window != priv->root_window)
+    XSelectInput (priv->display, window, event_mask);
+}
+
+/* Moves the selection of focus events to the newly focused window.  Either
+ * window may already have been destroyed. */
+static void
+watch_focused_window (AtspiDeviceX11 *x11_device, Window old_window, Window new_window)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+
+  XSync (priv->display, False);
+  trapped_display = priv->display;
+  untrapped_error_handler = XSetErrorHandler (ignore_bad_window);
+  select_focus_events (x11_device, old_window, NoEventMask);
+  select_focus_events (x11_device, new_window, FocusChangeMask);
+  XSync (priv->display, False);
+  XSetErrorHandler (untrapped_error_handler);
+}
+
+/* An active keyboard grab sends the focused window FocusOut with mode
+ * NotifyGrab.  If the grab window is the focused window itself, as for our
+ * own passive grabs, or the root window, as for window manager key
+ * bindings, FocusIn with mode NotifyGrab follows on that window, normally
+ * in the same batch of events, so that the grab is not treated as
+ * another client's.  The grab ends with FocusIn with mode NotifyUngrab on
+ * the window that has the focus then. */
+static void
+handle_focus_event (AtspiDeviceX11 *x11_device, XFocusChangeEvent *event)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  gboolean was_foreign_grab = priv->foreign_grab;
+
+  if (event->window != priv->focused_window && event->window != priv->root_window)
+    return;
+
+  if (event->type == FocusOut)
+    {
+      if (event->window != priv->focused_window)
+        return;
+      if (event->mode == NotifyGrab)
+        set_foreign_grab (x11_device, TRUE);
+      else if (event->mode == NotifyNormal || event->mode == NotifyWhileGrabbed)
+        refresh_key_grabs (x11_device);
+      return;
+    }
+
+  if (event->mode != NotifyWhileGrabbed)
+    set_foreign_grab (x11_device, FALSE);
+  if (event->window == priv->root_window || event->mode == NotifyNormal ||
+      (event->mode == NotifyUngrab && was_foreign_grab))
+    refresh_key_grabs (x11_device);
 }
 
 static void
@@ -309,9 +658,18 @@ refresh_key_grabs (AtspiDeviceX11 *x11_device)
 {
   AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
   GSList *l;
+  Window focused_window;
   int focus_revert;
 
-  XGetInputFocus (priv->display, &priv->focused_window, &focus_revert);
+  XGetInputFocus (priv->display, &focused_window, &focus_revert);
+  if (focused_window != priv->focused_window)
+    {
+      /* The end of a grab may have been reported to the new window before
+       * its focus events were selected */
+      set_foreign_grab (x11_device, FALSE);
+      watch_focused_window (x11_device, priv->focused_window, focused_window);
+      priv->focused_window = focused_window;
+    }
 
   for (l = priv->key_grabs; l; l = l->next)
     {
@@ -402,7 +760,8 @@ do_event_dispatch (gpointer user_data)
           atspi_device_notify_key (ATSPI_DEVICE (device), (xevent.type == KeyPress), xevent.xkey.keycode, keysym, modifiers, text);
           break;
         case FocusIn:
-          refresh_key_grabs (device);
+        case FocusOut:
+          handle_focus_event (device, &xevent.xfocus);
           break;
         case GenericEvent:
           if (xevent.xcookie.extension == priv->xi_opcode)
@@ -427,6 +786,7 @@ do_event_dispatch (gpointer user_data)
                     }
                   if (xiDevEv->deviceid == xiDevEv->sourceid)
                     {
+                      record_key_event (device, xevent.xcookie.evtype == XI_KeyPress, xiDevEv->detail, xiDevEv->time, xiDevEv->mods.effective);
                       /* The raw-event fallback below reports this key */
                       if (!using_raw_key_fallback (priv))
                         atspi_device_notify_key (ATSPI_DEVICE (device), (xevent.xcookie.evtype == XI_KeyPress), xiRawEv->detail, keysym, modifiers, text);
@@ -736,6 +1096,9 @@ atspi_device_x11_init (AtspiDeviceX11 *device)
 
   priv->numlock_physical_mask = XkbKeysymToModifiers (priv->display,
                                                       XK_Num_Lock);
+  if (priv->source)
+    watch_focused_window (device, None, priv->focused_window);
+  priv->key_listener = atspi_device_listener_new (key_listener_cb, device, NULL);
 
   priv->event_listener = atspi_event_listener_new (event_listener_cb, device, NULL);
   atspi_event_listener_register (priv->event_listener, "window:activate", NULL);
@@ -759,6 +1122,11 @@ atspi_device_x11_finalize (GObject *object)
 
   g_slist_free_full (priv->modifiers, g_free);
   priv->modifiers = NULL;
+
+  if (priv->key_listener_idle)
+    g_source_remove (priv->key_listener_idle);
+  unregister_key_listener (device);
+  g_clear_object (&priv->key_listener);
 
   if (priv->source)
     {
@@ -796,7 +1164,10 @@ atspi_device_x11_add_key_grab (AtspiDevice *device, AtspiKeyDefinition *kd)
     ret = TRUE;
 
   if (ret)
-    priv->key_grabs = g_slist_append (priv->key_grabs, grab);
+    {
+      priv->key_grabs = g_slist_append (priv->key_grabs, grab);
+      key_grabs_changed (x11_device);
+    }
   else
     {
       g_boxed_free (ATSPI_TYPE_KEY_DEFINITION, grab->kd);
@@ -823,6 +1194,7 @@ atspi_device_x11_remove_key_grab (AtspiDevice *device, guint id)
         {
           disable_key_grab (x11_device, other);
           priv->key_grabs = g_slist_remove (priv->key_grabs, other);
+          key_grabs_changed (x11_device);
           break;
         }
     }
