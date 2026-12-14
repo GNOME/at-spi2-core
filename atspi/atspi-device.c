@@ -105,6 +105,7 @@ atspi_device_finalize (GObject *object)
   priv->finalizing = TRUE;
   g_slist_free_full (g_steal_pointer (&priv->keygrabs), (GDestroyNotify) key_grab_unref);
   g_slist_free_full (g_steal_pointer (&priv->key_watchers), (GDestroyNotify) key_grab_unref);
+  g_clear_pointer (&priv->app_id, g_free);
 
   device_parent_class->finalize (object);
 }
