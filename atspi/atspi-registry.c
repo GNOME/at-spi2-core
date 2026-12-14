@@ -327,23 +327,19 @@ atspi_deregister_keystroke_listener (AtspiDeviceListener *listener,
                      "oa(iisi)uu", path, d_key_set, d_modmask,
                      d_event_types);
 
-  unregister_listener (listener, NULL);
+  /* The registry removes all registrations of the listener */
   for (l = device_listeners; l;)
     {
-      /* TODO: This code is all wrong / doesn't match what is in
-       *       deviceeventcontroller.c. It would be nice to deprecate these methods
-       *       in favor of methods that return an ID for the registration that can
-       *       be passed to a deregister function, for instance. */
       DeviceListenerEntry *e = l->data;
-      if (e->modmask == modmask && e->event_types == event_types)
+      GList *next = l->next;
+
+      if (e->listener == listener)
         {
-          GList *next = l->next;
+          g_object_weak_unref (G_OBJECT (listener), unregister_listener, NULL);
           device_listener_entry_free (e);
           device_listeners = g_list_delete_link (device_listeners, l);
-          l = next;
         }
-      else
-        l = l->next;
+      l = next;
     }
   g_array_free (d_key_set, TRUE);
   g_free (path);
