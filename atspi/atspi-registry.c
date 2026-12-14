@@ -148,6 +148,10 @@ notify_keystroke_listener (DeviceListenerEntry *e)
 static void
 device_listener_entry_free (DeviceListenerEntry *e)
 {
+  guint i;
+
+  for (i = 0; i < e->key_set->len; i++)
+    g_free (g_array_index (e->key_set, AtspiKeyDefinition, i).keystring);
   g_array_free (e->key_set, TRUE);
   g_free (e);
 }
@@ -234,14 +238,8 @@ atspi_register_keystroke_listener (AtspiDeviceListener *listener,
           AtspiKeyDefinition *d_kd = ((AtspiKeyDefinition *) e->key_set->data) + i;
           d_kd->keycode = kd->keycode;
           d_kd->keysym = kd->keysym;
-          if (kd->keystring)
-            {
-              d_kd->keystring = kd->keystring;
-            }
-          else
-            {
-              d_kd->keystring = "";
-            }
+          /* Kept to register the listener again if the registry restarts */
+          d_kd->keystring = g_strdup (kd->keystring ? kd->keystring : "");
         }
     }
   else
