@@ -40,6 +40,8 @@ typedef struct
   AtspiDeviceListenerCB callback;
   gpointer user_data;
   GDestroyNotify callback_destroyed;
+  guint ref_count;
+  gboolean removed;
 } DeviceEventHandler;
 
 GObjectClass *device_listener_parent_class;
@@ -58,6 +60,7 @@ device_event_handler_new (AtspiDeviceListenerCB callback,
   eh->callback = callback;
   eh->callback_destroyed = callback_destroyed;
   eh->user_data = user_data;
+  eh->ref_count = 1;
 
   return eh;
 }
@@ -84,6 +87,20 @@ device_event_handler_free (DeviceEventHandler *eh)
   g_free (eh);
 }
 
+static DeviceEventHandler *
+device_event_handler_ref (DeviceEventHandler *eh)
+{
+  eh->ref_count++;
+  return eh;
+}
+
+static void
+device_event_handler_unref (DeviceEventHandler *eh)
+{
+  if (--eh->ref_count == 0)
+    device_event_handler_free (eh);
+}
+
 static GList *
 event_list_remove_by_cb (GList *list, AtspiDeviceListenerCB callback)
 {
@@ -97,7 +114,8 @@ event_list_remove_by_cb (GList *list, AtspiDeviceListenerCB callback)
       if (eh->callback == callback)
         {
           list = g_list_delete_link (list, l);
-          device_event_handler_free (eh);
+          eh->removed = TRUE;
+          device_event_handler_unref (eh);
         }
     }
 
@@ -155,19 +173,26 @@ static gboolean
 atspi_device_event_dispatch (AtspiDeviceListener *listener,
                              const AtspiDeviceEvent *event)
 {
-  GList *l;
+  GList *callbacks, *l;
   gboolean handled = FALSE;
 
-  /* FIXME: re-enterancy hazard on this list */
-  for (l = listener->callbacks; l; l = l->next)
+  /* A callback may add or remove callbacks, including itself. Iterate
+   * over a copy, and keep each handler until the iteration is done, so
+   * that removed handlers can be skipped and are not freed while in use. */
+  callbacks = g_list_copy_deep (listener->callbacks, (GCopyFunc) device_event_handler_ref, NULL);
+  for (l = callbacks; l; l = l->next)
     {
       DeviceEventHandler *eh = l->data;
+
+      if (eh->removed)
+        continue;
 
       if ((handled = eh->callback (atspi_device_event_copy (event), eh->user_data)))
         {
           break;
         }
     }
+  g_list_free_full (callbacks, (GDestroyNotify) device_event_handler_unref);
 
   return handled;
 }
@@ -194,7 +219,10 @@ atspi_device_listener_finalize (GObject *object)
 
   for (l = listener->callbacks; l; l = l->next)
     {
-      device_event_handler_free (l->data);
+      DeviceEventHandler *eh = l->data;
+
+      eh->removed = TRUE;
+      device_event_handler_unref (eh);
     }
 
   g_list_free (listener->callbacks);

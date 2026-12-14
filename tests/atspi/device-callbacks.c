@@ -346,6 +346,113 @@ test_destroy_on_failed_grab (void)
   g_assert_cmpint (grab.destroyed, ==, 1);
 }
 
+typedef struct
+{
+  AtspiDeviceListener *listener;
+  gint self_calls;
+  gint other_calls;
+  gint added_calls;
+  gboolean changed;
+} ListenerData;
+
+static void
+dispatch (AtspiDeviceListener *listener)
+{
+  AtspiDeviceEvent event = { 0 };
+
+  event.type = ATSPI_KEY_PRESSED_EVENT;
+  event.event_string = (gchar *) "";
+  ATSPI_DEVICE_LISTENER_GET_CLASS (listener)->device_event (listener, &event);
+}
+
+static gboolean
+other_callback (AtspiDeviceEvent *event, void *user_data)
+{
+  ListenerData *data = user_data;
+
+  data->other_calls++;
+  g_boxed_free (ATSPI_TYPE_DEVICE_EVENT, event);
+  return FALSE;
+}
+
+static gboolean
+added_callback (AtspiDeviceEvent *event, void *user_data)
+{
+  ListenerData *data = user_data;
+
+  data->added_calls++;
+  g_boxed_free (ATSPI_TYPE_DEVICE_EVENT, event);
+  return FALSE;
+}
+
+static gboolean
+remove_self_listener_callback (AtspiDeviceEvent *event, void *user_data)
+{
+  ListenerData *data = user_data;
+
+  data->self_calls++;
+  atspi_device_listener_remove_callback (data->listener, remove_self_listener_callback);
+  g_boxed_free (ATSPI_TYPE_DEVICE_EVENT, event);
+  return FALSE;
+}
+
+static gboolean
+change_callbacks_callback (AtspiDeviceEvent *event, void *user_data)
+{
+  ListenerData *data = user_data;
+
+  data->self_calls++;
+  if (!data->changed)
+    {
+      atspi_device_listener_remove_callback (data->listener, other_callback);
+      atspi_device_listener_add_callback (data->listener, added_callback, NULL, data);
+      data->changed = TRUE;
+    }
+  g_boxed_free (ATSPI_TYPE_DEVICE_EVENT, event);
+  return FALSE;
+}
+
+static void
+test_listener_callback_removes_itself (void)
+{
+  ListenerData data = { 0 };
+
+  data.listener = atspi_device_listener_new (other_callback, &data, NULL);
+  /* Callbacks that are added later run first */
+  atspi_device_listener_add_callback (data.listener, remove_self_listener_callback, NULL, &data);
+
+  dispatch (data.listener);
+  g_assert_cmpint (data.self_calls, ==, 1);
+  g_assert_cmpint (data.other_calls, ==, 1);
+
+  dispatch (data.listener);
+  g_assert_cmpint (data.self_calls, ==, 1);
+  g_assert_cmpint (data.other_calls, ==, 2);
+  g_object_unref (data.listener);
+}
+
+static void
+test_listener_callback_changes_callbacks (void)
+{
+  ListenerData data = { 0 };
+
+  data.listener = atspi_device_listener_new (other_callback, &data, NULL);
+  atspi_device_listener_add_callback (data.listener, change_callbacks_callback, NULL, &data);
+
+  /* The removed callback is not called, and the added one only from the
+   * next event on */
+  dispatch (data.listener);
+  g_assert_cmpint (data.self_calls, ==, 1);
+  g_assert_cmpint (data.other_calls, ==, 0);
+  g_assert_cmpint (data.added_calls, ==, 0);
+
+  dispatch (data.listener);
+  g_assert_cmpint (data.self_calls, ==, 2);
+  g_assert_cmpint (data.other_calls, ==, 0);
+  g_assert_cmpint (data.added_calls, ==, 1);
+  g_object_unref (data.listener);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -360,6 +467,8 @@ main (int argc, char **argv)
   g_test_add_func ("/device/destroy-on-finalize", test_destroy_on_finalize);
   g_test_add_func ("/device/destroy-on-failed-grab", test_destroy_on_failed_grab);
   g_test_add_func ("/device/destroy-changes-device-at-finalize", test_destroy_changes_device_at_finalize);
+  g_test_add_func ("/device-listener/callback-removes-itself", test_listener_callback_removes_itself);
+  g_test_add_func ("/device-listener/callback-changes-callbacks", test_listener_callback_changes_callbacks);
 
   return g_test_run ();
 }
