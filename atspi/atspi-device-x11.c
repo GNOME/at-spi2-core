@@ -180,12 +180,24 @@ find_virtual_mapping (AtspiDeviceX11 *x11_device, gint keycode)
 }
 
 static gboolean
+using_raw_key_fallback (AtspiDeviceX11Private *priv)
+{
+  return priv->focused_window == None || priv->focused_window == PointerRoot;
+}
+
+static gboolean
 grab_should_be_enabled (AtspiDeviceX11 *x11_device, AtspiX11KeyGrab *grab)
 {
   AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
 
   /* If the whole keyboard is grabbed, then all keys are grabbed elsewhere */
   if (priv->keyboard_grabbed)
+    return FALSE;
+
+  /* Without a focused window there is no window to grab keys on; keys are
+   * reported from raw events then, and the grabs are enabled when a window
+   * gets the focus */
+  if (using_raw_key_fallback (priv))
     return FALSE;
 
   guint virtual_mods_used = grab->kd->modifiers & ATSPI_VIRTUAL_MODIFIER_MASK;
@@ -680,12 +692,6 @@ refresh_key_grabs (AtspiDeviceX11 *x11_device)
       else if (grab->enabled && !new_enabled)
         disable_key_grab (x11_device, grab);
     }
-}
-
-static gboolean
-using_raw_key_fallback (AtspiDeviceX11Private *priv)
-{
-  return priv->focused_window == None || priv->focused_window == PointerRoot;
 }
 
 static void
@@ -1238,6 +1244,9 @@ atspi_device_x11_grab_keyboard (AtspiDevice *device)
   priv->keyboard_grabbed = TRUE;
   refresh_key_grabs (x11_device);
 
+  if (using_raw_key_fallback (priv))
+    return TRUE;
+
   get_keycode_range (x11_device, &min, &max);
   for (i = min; i < max; i++)
     grab_key (x11_device, priv->focused_window, i, 0);
@@ -1261,9 +1270,12 @@ atspi_device_x11_ungrab_keyboard (AtspiDevice *device)
     return;
   priv->keyboard_grabbed = FALSE;
 
-  get_keycode_range (x11_device, &min, &max);
-  for (i = min; i < max; i++)
-    ungrab_key (x11_device, priv->focused_window, i, 0);
+  if (!using_raw_key_fallback (priv))
+    {
+      get_keycode_range (x11_device, &min, &max);
+      for (i = min; i < max; i++)
+        ungrab_key (x11_device, priv->focused_window, i, 0);
+    }
 
   refresh_key_grabs (x11_device);
 #endif
