@@ -64,6 +64,7 @@ struct _AtspiDevicePrivate
   GSList *keygrabs;
   guint last_grab_id;
   gchar *app_id;
+  gboolean finalizing;
 };
 
 GObjectClass *device_parent_class;
@@ -99,8 +100,11 @@ atspi_device_finalize (GObject *object)
   AtspiDevice *device = (AtspiDevice *) object;
   AtspiDevicePrivate *priv = atspi_device_get_instance_private (device);
 
-  g_slist_free_full (priv->keygrabs, g_free);
-  priv->keygrabs = NULL;
+  /* The destroy notifies may call back into the device: take the lists
+   * first, and refuse new grabs and key watchers from now on */
+  priv->finalizing = TRUE;
+  g_slist_free_full (g_steal_pointer (&priv->keygrabs), (GDestroyNotify) key_grab_unref);
+  g_slist_free_full (g_steal_pointer (&priv->key_watchers), (GDestroyNotify) key_grab_unref);
 
   device_parent_class->finalize (object);
 }
@@ -400,7 +404,8 @@ get_grab_id (AtspiDevice *device)
  *            given key is pressed.
  * @user_data: Data to be passed to @callback.
  * @callback_destroyed: callback function to be called when @callback is
- *                      destroyed.
+ *                      destroyed: when the grab is removed, when the device
+ *                      is finalized, or before this function returns 0.
  *
  * Returns: an identifier that can be later used to remove the grab, or 0
  * if the key/modifier combination could not be grabbed.
@@ -412,8 +417,12 @@ atspi_device_add_key_grab (AtspiDevice *device, AtspiKeyDefinition *kd, AtspiKey
   AtspiDevicePrivate *priv = atspi_device_get_instance_private (device);
   AtspiKeyGrab *grab;
 
-  if (!ATSPI_DEVICE_GET_CLASS (device)->add_key_grab (device, kd))
-    return 0;
+  if (priv->finalizing || !ATSPI_DEVICE_GET_CLASS (device)->add_key_grab (device, kd))
+    {
+      if (callback_destroyed)
+        callback_destroyed (user_data);
+      return 0;
+    }
 
   grab = g_new0 (AtspiKeyGrab, 1);
   grab->ref_count = 1;
@@ -462,7 +471,8 @@ atspi_device_remove_key_grab (AtspiDevice *device, guint id)
  * @callback: (scope notified) (closure user_data) (destroy callback_destroyed): the
  *   function to call when the given key is pressed.
  * @user_data: Data to be passed to @callback.
- * @callback_destroyed: callback function to be called when @callback is destroyed.
+ * @callback_destroyed: callback function to be called when @callback is
+ *   destroyed, which is when the device is finalized.
  *
  * Add a callback that will receive a notification whenever a key is
  * pressed or released.
@@ -474,7 +484,16 @@ void
 atspi_device_add_key_watcher (AtspiDevice *device, AtspiKeyCallback callback, void *user_data, GDestroyNotify callback_destroyed)
 {
   AtspiDevicePrivate *priv = atspi_device_get_instance_private (device);
-  AtspiKeyGrab *grab = g_new0 (AtspiKeyGrab, 1);
+  AtspiKeyGrab *grab;
+
+  if (priv->finalizing)
+    {
+      if (callback_destroyed)
+        callback_destroyed (user_data);
+      return;
+    }
+
+  grab = g_new0 (AtspiKeyGrab, 1);
   grab->ref_count = 1;
   grab->id = get_grab_id (device);
   grab->callback = callback;

@@ -20,6 +20,38 @@
 #define KEYCODE 58
 #define MODIFIERS (1 << ATSPI_MODIFIER_CONTROL)
 
+/* A device on which every key grab fails */
+typedef struct
+{
+  AtspiDevice parent;
+} TestFailingDevice;
+
+typedef struct
+{
+  AtspiDeviceClass parent_class;
+} TestFailingDeviceClass;
+
+G_DEFINE_TYPE (TestFailingDevice, test_failing_device, ATSPI_TYPE_DEVICE)
+
+static gboolean
+test_failing_device_add_key_grab (AtspiDevice *device, AtspiKeyDefinition *kd)
+{
+  return FALSE;
+}
+
+static void
+test_failing_device_init (TestFailingDevice *device)
+{
+}
+
+static void
+test_failing_device_class_init (TestFailingDeviceClass *klass)
+{
+  AtspiDeviceClass *device_class = (AtspiDeviceClass *) klass;
+
+  device_class->add_key_grab = test_failing_device_add_key_grab;
+}
+
 typedef struct _Grab Grab;
 struct _Grab
 {
@@ -27,6 +59,8 @@ struct _Grab
   gint calls;
   gint destroyed;
   Grab *other;
+  AtspiDevice *device;
+  guint added_id;
 };
 
 /* Every Grab passed to the device as user data */
@@ -115,6 +149,13 @@ add_grab (AtspiDevice *device, AtspiKeyCallback callback, Grab *grab)
 }
 
 static void
+add_watcher (AtspiDevice *device, AtspiKeyCallback callback, Grab *watcher)
+{
+  g_ptr_array_add (known_grabs, watcher);
+  atspi_device_add_key_watcher (device, callback, watcher, grab_destroyed);
+}
+
+static void
 add_other_callback (AtspiDevice *device, gboolean pressed, guint keycode, guint keysym, guint modifiers, const gchar *keystring, void *user_data)
 {
   Grab *grab = user_data;
@@ -139,7 +180,9 @@ test_grab_unrefs_device (void)
   g_assert_true (atspi_device_notify_key (device, TRUE, KEYCODE, 0, MODIFIERS, ""));
   g_assert_null (device);
   g_assert_cmpint (first.calls, ==, 1);
+  g_assert_cmpint (first.destroyed, ==, 1);
   g_assert_cmpint (second.calls, ==, 1);
+  g_assert_cmpint (second.destroyed, ==, 1);
 }
 
 static void
@@ -149,13 +192,16 @@ test_watcher_unrefs_device (void)
   Grab watcher = { 0 }, grab = { 0 };
 
   g_object_add_weak_pointer (G_OBJECT (device), (gpointer *) &device);
-  atspi_device_add_key_watcher (device, unref_device_callback, &watcher, NULL);
+  add_watcher (device, unref_device_callback, &watcher);
   add_grab (device, count_callback, &grab);
 
+  /* The destroy notify of the watcher must not run while it does */
   g_assert_true (atspi_device_notify_key (device, TRUE, KEYCODE, 0, MODIFIERS, ""));
   g_assert_null (device);
   g_assert_cmpint (watcher.calls, ==, 1);
+  g_assert_cmpint (watcher.destroyed, ==, 1);
   g_assert_cmpint (grab.calls, ==, 1);
+  g_assert_cmpint (grab.destroyed, ==, 1);
 }
 
 static void
@@ -205,6 +251,8 @@ test_grab_removes_later_grab (void)
   g_assert_cmpint (second.destroyed, ==, 1);
 
   g_object_unref (device);
+  g_assert_cmpint (first.destroyed, ==, 1);
+  g_assert_cmpint (second.destroyed, ==, 1);
 }
 
 static void
@@ -228,6 +276,76 @@ test_grab_adds_grab (void)
   g_object_unref (device);
 }
 
+static void
+test_destroy_on_finalize (void)
+{
+  AtspiDevice *device = g_object_new (ATSPI_TYPE_DEVICE, NULL);
+  Grab grab = { 0 }, watcher = { 0 };
+
+  add_grab (device, count_callback, &grab);
+  add_watcher (device, count_callback, &watcher);
+  g_object_unref (device);
+  g_assert_cmpint (grab.destroyed, ==, 1);
+  g_assert_cmpint (watcher.destroyed, ==, 1);
+}
+
+/* At finalize, removes the other grab and tries to add a grab and a key
+ * watcher to the device that is being finalized */
+static void
+change_device_destroyed (gpointer data)
+{
+  Grab *grab = data;
+  AtspiKeyDefinition kd = { 0 };
+
+  grab_destroyed (data);
+  kd.keycode = KEYCODE;
+  kd.modifiers = MODIFIERS;
+  atspi_device_remove_key_grab (grab->device, grab->other->id);
+  grab->added_id = atspi_device_add_key_grab (grab->device, &kd, count_callback, grab->other, grab_destroyed);
+  atspi_device_add_key_watcher (grab->device, count_callback, grab->other, grab_destroyed);
+}
+
+static void
+test_destroy_changes_device_at_finalize (void)
+{
+  AtspiDevice *device = g_object_new (ATSPI_TYPE_DEVICE, NULL);
+  AtspiKeyDefinition kd = { 0 };
+  Grab first = { 0 }, second = { 0 };
+
+  kd.keycode = KEYCODE;
+  kd.modifiers = MODIFIERS;
+  first.other = &second;
+  first.device = device;
+  g_ptr_array_add (known_grabs, &first);
+  first.id = atspi_device_add_key_grab (device, &kd, count_callback, &first, change_device_destroyed);
+  add_grab (device, count_callback, &second);
+
+  /* Removing the second grab at finalize does nothing; it is released
+   * with the device. The grab and the key watcher added at finalize, both
+   * with the second grab's user data, are refused, and their destroy
+   * notifies run at once. */
+  g_object_unref (device);
+  g_assert_cmpint (first.destroyed, ==, 1);
+  g_assert_cmpuint (first.added_id, ==, 0);
+  g_assert_cmpint (second.destroyed, ==, 3);
+}
+
+static void
+test_destroy_on_failed_grab (void)
+{
+  AtspiDevice *device = g_object_new (test_failing_device_get_type (), NULL);
+  AtspiKeyDefinition kd = { 0 };
+  Grab grab = { 0 };
+
+  kd.keycode = KEYCODE;
+  kd.modifiers = MODIFIERS;
+  g_ptr_array_add (known_grabs, &grab);
+  g_assert_cmpuint (atspi_device_add_key_grab (device, &kd, count_callback, &grab, grab_destroyed), ==, 0);
+  g_assert_cmpint (grab.destroyed, ==, 1);
+  g_object_unref (device);
+  g_assert_cmpint (grab.destroyed, ==, 1);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -239,6 +357,9 @@ main (int argc, char **argv)
   g_test_add_func ("/device/grab-removes-itself", test_grab_removes_itself);
   g_test_add_func ("/device/grab-removes-later-grab", test_grab_removes_later_grab);
   g_test_add_func ("/device/grab-adds-grab", test_grab_adds_grab);
+  g_test_add_func ("/device/destroy-on-finalize", test_destroy_on_finalize);
+  g_test_add_func ("/device/destroy-on-failed-grab", test_destroy_on_failed_grab);
+  g_test_add_func ("/device/destroy-changes-device-at-finalize", test_destroy_changes_device_at_finalize);
 
   return g_test_run ();
 }
