@@ -303,6 +303,9 @@ atspi_device_notify_key (AtspiDevice *device, gboolean pressed, int keycode, int
   gboolean ret = FALSE;
   const char *signal_name = (pressed ? "key-pressed" : "key-released");
 
+  /* A callback may drop the last reference to the device */
+  g_object_ref (device);
+
   g_signal_emit_by_name (device, signal_name, keycode, keysym, state, text);
 
   for (l = priv->key_watchers; l; l = l->next)
@@ -322,6 +325,7 @@ atspi_device_notify_key (AtspiDevice *device, gboolean pressed, int keycode, int
         }
     }
 
+  g_object_unref (device);
   return ret;
 }
 
