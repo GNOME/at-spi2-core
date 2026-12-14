@@ -53,6 +53,8 @@ typedef struct
   AtspiKeyCallback callback;
   void *callback_data;
   GDestroyNotify callback_destroyed;
+  guint ref_count;
+  gboolean removed;
 } AtspiKeyGrab;
 
 typedef struct _AtspiDevicePrivate AtspiDevicePrivate;
@@ -72,6 +74,24 @@ atspi_device_init (AtspiDevice *device)
 }
 
 G_DEFINE_TYPE_WITH_CODE (AtspiDevice, atspi_device, G_TYPE_OBJECT, G_ADD_PRIVATE (AtspiDevice))
+
+static AtspiKeyGrab *
+key_grab_ref (AtspiKeyGrab *grab)
+{
+  grab->ref_count++;
+  return grab;
+}
+
+static void
+key_grab_unref (AtspiKeyGrab *grab)
+{
+  if (--grab->ref_count > 0)
+    return;
+
+  if (grab->callback_destroyed)
+    (*grab->callback_destroyed) (grab->callback);
+  g_free (grab);
+}
 
 static void
 atspi_device_finalize (GObject *object)
@@ -299,7 +319,7 @@ gboolean
 atspi_device_notify_key (AtspiDevice *device, gboolean pressed, int keycode, int keysym, gint state, const gchar *text)
 {
   AtspiDevicePrivate *priv = atspi_device_get_instance_private (device);
-  GSList *l;
+  GSList *l, *grabs;
   gboolean ret = FALSE;
   const char *signal_name = (pressed ? "key-pressed" : "key-released");
 
@@ -314,9 +334,15 @@ atspi_device_notify_key (AtspiDevice *device, gboolean pressed, int keycode, int
       grab->callback (device, pressed, keycode, keysym, state, text, grab->callback_data);
     }
 
-  for (l = priv->keygrabs; l; l = l->next)
+  /* A callback may remove grabs, including its own. Iterate over a copy,
+   * and keep each grab until the iteration is done, so that a callback is
+   * never freed while it runs. */
+  grabs = g_slist_copy_deep (priv->keygrabs, (GCopyFunc) key_grab_ref, NULL);
+  for (l = grabs; l; l = l->next)
     {
       AtspiKeyGrab *grab = l->data;
+      if (grab->removed)
+        continue;
       if (keycode == grab->keycode && key_matches_modifiers (keycode, state, grab->modifiers))
         {
           if (grab->callback)
@@ -324,6 +350,7 @@ atspi_device_notify_key (AtspiDevice *device, gboolean pressed, int keycode, int
           ret = TRUE;
         }
     }
+  g_slist_free_full (grabs, (GDestroyNotify) key_grab_unref);
 
   g_object_unref (device);
   return ret;
@@ -388,7 +415,8 @@ atspi_device_add_key_grab (AtspiDevice *device, AtspiKeyDefinition *kd, AtspiKey
   if (!ATSPI_DEVICE_GET_CLASS (device)->add_key_grab (device, kd))
     return 0;
 
-  grab = g_new (AtspiKeyGrab, 1);
+  grab = g_new0 (AtspiKeyGrab, 1);
+  grab->ref_count = 1;
   grab->keycode = kd->keycode;
   grab->keysym = kd->keysym;
   grab->modifiers = kd->modifiers;
@@ -421,9 +449,8 @@ atspi_device_remove_key_grab (AtspiDevice *device, guint id)
         {
           ATSPI_DEVICE_GET_CLASS (device)->remove_key_grab (device, id);
           priv->keygrabs = g_slist_remove (priv->keygrabs, grab);
-          if (grab->callback_destroyed)
-            (*grab->callback_destroyed) (grab->callback);
-          g_free (grab);
+          grab->removed = TRUE;
+          key_grab_unref (grab);
           return;
         }
     }
@@ -448,6 +475,7 @@ atspi_device_add_key_watcher (AtspiDevice *device, AtspiKeyCallback callback, vo
 {
   AtspiDevicePrivate *priv = atspi_device_get_instance_private (device);
   AtspiKeyGrab *grab = g_new0 (AtspiKeyGrab, 1);
+  grab->ref_count = 1;
   grab->id = get_grab_id (device);
   grab->callback = callback;
   grab->callback_data = user_data;

@@ -20,11 +20,13 @@
 #define KEYCODE 58
 #define MODIFIERS (1 << ATSPI_MODIFIER_CONTROL)
 
-typedef struct
+typedef struct _Grab Grab;
+struct _Grab
 {
   guint id;
   gint calls;
-} Grab;
+  Grab *other;
+};
 
 static void
 count_callback (AtspiDevice *device, gboolean pressed, guint keycode, guint keysym, guint modifiers, const gchar *keystring, void *user_data)
@@ -52,6 +54,28 @@ unref_device_callback (AtspiDevice *device, gboolean pressed, guint keycode, gui
   g_object_unref (device);
 }
 
+static void
+remove_self_callback (AtspiDevice *device, gboolean pressed, guint keycode, guint keysym, guint modifiers, const gchar *keystring, void *user_data)
+{
+  Grab *grab = user_data;
+
+  grab->calls++;
+  atspi_device_remove_key_grab (device, grab->id);
+}
+
+static void
+remove_other_callback (AtspiDevice *device, gboolean pressed, guint keycode, guint keysym, guint modifiers, const gchar *keystring, void *user_data)
+{
+  Grab *grab = user_data;
+
+  grab->calls++;
+  if (grab->other->id)
+    {
+      atspi_device_remove_key_grab (device, grab->other->id);
+      grab->other->id = 0;
+    }
+}
+
 static guint
 add_grab (AtspiDevice *device, AtspiKeyCallback callback, Grab *grab)
 {
@@ -62,6 +86,16 @@ add_grab (AtspiDevice *device, AtspiKeyCallback callback, Grab *grab)
   grab->id = atspi_device_add_key_grab (device, &kd, callback, grab, NULL);
   g_assert_cmpuint (grab->id, !=, 0);
   return grab->id;
+}
+
+static void
+add_other_callback (AtspiDevice *device, gboolean pressed, guint keycode, guint keysym, guint modifiers, const gchar *keystring, void *user_data)
+{
+  Grab *grab = user_data;
+
+  grab->calls++;
+  if (!grab->other->id)
+    add_grab (device, count_callback, grab->other);
 }
 
 static void
@@ -98,6 +132,65 @@ test_watcher_unrefs_device (void)
   g_assert_cmpint (grab.calls, ==, 1);
 }
 
+static void
+test_grab_removes_itself (void)
+{
+  AtspiDevice *device = g_object_new (ATSPI_TYPE_DEVICE, NULL);
+  Grab first = { 0 }, second = { 0 };
+
+  add_grab (device, remove_self_callback, &first);
+  add_grab (device, count_callback, &second);
+
+  g_assert_true (atspi_device_notify_key (device, TRUE, KEYCODE, 0, MODIFIERS, ""));
+  g_assert_cmpint (first.calls, ==, 1);
+  g_assert_cmpint (second.calls, ==, 1);
+
+  g_assert_true (atspi_device_notify_key (device, TRUE, KEYCODE, 0, MODIFIERS, ""));
+  g_assert_cmpint (first.calls, ==, 1);
+  g_assert_cmpint (second.calls, ==, 2);
+
+  g_object_unref (device);
+}
+
+static void
+test_grab_removes_later_grab (void)
+{
+  AtspiDevice *device = g_object_new (ATSPI_TYPE_DEVICE, NULL);
+  Grab first = { 0 }, second = { 0 };
+
+  first.other = &second;
+  add_grab (device, remove_other_callback, &first);
+  add_grab (device, count_callback, &second);
+
+  /* The second grab is removed before its turn and is not called */
+  g_assert_true (atspi_device_notify_key (device, TRUE, KEYCODE, 0, MODIFIERS, ""));
+  g_assert_cmpint (first.calls, ==, 1);
+  g_assert_cmpint (second.calls, ==, 0);
+
+  g_object_unref (device);
+}
+
+static void
+test_grab_adds_grab (void)
+{
+  AtspiDevice *device = g_object_new (ATSPI_TYPE_DEVICE, NULL);
+  Grab first = { 0 }, second = { 0 };
+
+  first.other = &second;
+  add_grab (device, add_other_callback, &first);
+
+  /* A grab added during the dispatch is called from the next event on */
+  g_assert_true (atspi_device_notify_key (device, TRUE, KEYCODE, 0, MODIFIERS, ""));
+  g_assert_cmpuint (second.id, !=, 0);
+  g_assert_cmpint (second.calls, ==, 0);
+
+  g_assert_true (atspi_device_notify_key (device, TRUE, KEYCODE, 0, MODIFIERS, ""));
+  g_assert_cmpint (first.calls, ==, 2);
+  g_assert_cmpint (second.calls, ==, 1);
+
+  g_object_unref (device);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -105,6 +198,9 @@ main (int argc, char **argv)
 
   g_test_add_func ("/device/grab-unrefs-device", test_grab_unrefs_device);
   g_test_add_func ("/device/watcher-unrefs-device", test_watcher_unrefs_device);
+  g_test_add_func ("/device/grab-removes-itself", test_grab_removes_itself);
+  g_test_add_func ("/device/grab-removes-later-grab", test_grab_removes_later_grab);
+  g_test_add_func ("/device/grab-adds-grab", test_grab_adds_grab);
 
   return g_test_run ();
 }
