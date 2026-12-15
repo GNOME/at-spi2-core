@@ -1159,7 +1159,21 @@ atspi_device_x11_add_key_grab (AtspiDevice *device, AtspiKeyDefinition *kd)
   grab->kd = g_boxed_copy (ATSPI_TYPE_KEY_DEFINITION, kd);
   grab->enabled = FALSE;
   if (grab_should_be_enabled (x11_device, grab))
-    ret = enable_key_grab (x11_device, grab);
+    {
+      Window window = priv->focused_window;
+
+      ret = enable_key_grab (x11_device, grab);
+      if (!ret)
+        {
+          /* The window may have been destroyed after it lost the focus,
+           * before we handled the focus events.  Catch up with the focus
+           * and grab the key on the window that has it now. */
+          grab->enabled = FALSE;
+          refresh_key_grabs (x11_device);
+          if (priv->focused_window != window)
+            ret = !grab_should_be_enabled (x11_device, grab) || enable_key_grab (x11_device, grab);
+        }
+    }
   else
     ret = TRUE;
 
