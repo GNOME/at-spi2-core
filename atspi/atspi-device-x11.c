@@ -1118,6 +1118,7 @@ atspi_device_x11_finalize (GObject *object)
 {
   AtspiDeviceX11 *device = ATSPI_DEVICE_X11 (object);
   AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (device);
+  Display *display = priv->display;
 
   while (priv->key_grabs)
     {
@@ -1154,6 +1155,11 @@ atspi_device_x11_finalize (GObject *object)
     }
 
   device_x11_parent_class->finalize (object);
+
+  /* The parent class calls the destroy notifies of the key grabs, which
+   * may still call into the device */
+  if (display)
+    XCloseDisplay (display);
 }
 
 static gboolean
