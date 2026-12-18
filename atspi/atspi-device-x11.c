@@ -67,6 +67,7 @@ struct _AtspiDeviceX11Private
   unsigned int numlock_physical_mask;
   AtspiEventListener *event_listener;
   gboolean pointer_monitor_enabled;
+  guint pointer_monitor_source;
   AtspiPoint last_mouse_pos;
   guint cached_physical_mods;
   gboolean foreign_grab;
@@ -1129,6 +1130,8 @@ atspi_device_x11_finalize (GObject *object)
   g_slist_free_full (priv->modifiers, g_free);
   priv->modifiers = NULL;
 
+  priv->pointer_monitor_enabled = FALSE;
+  g_clear_handle_id (&priv->pointer_monitor_source, g_source_remove);
   if (priv->key_listener_idle)
     g_source_remove (priv->key_listener_idle);
   unregister_key_listener (device);
@@ -1453,18 +1456,19 @@ poll_mouse_moving (gpointer data)
 {
   AtspiDeviceX11 *x11_device = ATSPI_DEVICE_X11 (data);
   AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  gboolean moved;
 
-  if (!priv->pointer_monitor_enabled)
-    return FALSE;
-  else if (poll_mouse_moved (x11_device))
-    return TRUE;
-  else
+  /* Callbacks run from here may drop the last reference, or disable the
+   * monitor, which destroys this source */
+  g_object_ref (x11_device);
+  moved = poll_mouse_moved (x11_device);
+  if (!moved && !g_source_is_destroyed (g_main_current_source ()))
     {
-      guint id;
-      id = g_timeout_add (100, poll_mouse_idle, data);
-      g_source_set_name_by_id (id, "[at-spi2-core] poll_mouse_idle");
-      return FALSE;
+      priv->pointer_monitor_source = g_timeout_add (100, poll_mouse_idle, data);
+      g_source_set_name_by_id (priv->pointer_monitor_source, "[at-spi2-core] poll_mouse_idle");
     }
+  g_object_unref (x11_device);
+  return moved;
 }
 
 static gboolean
@@ -1472,25 +1476,25 @@ poll_mouse_idle (gpointer data)
 {
   AtspiDeviceX11 *x11_device = ATSPI_DEVICE_X11 (data);
   AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  gboolean moved;
 
-  if (!priv->pointer_monitor_enabled)
-    return FALSE;
-  else if (!poll_mouse_moved (x11_device))
-    return TRUE;
-  else
+  /* Callbacks run from here may drop the last reference, or disable the
+   * monitor, which destroys this source */
+  g_object_ref (x11_device);
+  moved = poll_mouse_moved (x11_device);
+  if (moved && !g_source_is_destroyed (g_main_current_source ()))
     {
-      guint id;
-      id = g_timeout_add (20, poll_mouse_moving, data);
-      g_source_set_name_by_id (id, "[at-spi2-core] poll_mouse_moving");
-      return FALSE;
+      priv->pointer_monitor_source = g_timeout_add (20, poll_mouse_moving, data);
+      g_source_set_name_by_id (priv->pointer_monitor_source, "[at-spi2-core] poll_mouse_moving");
     }
+  g_object_unref (x11_device);
+  return !moved;
 }
 
 static void
 enable_pointer_monitor (AtspiDeviceX11 *x11_device)
 {
   AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
-  guint id;
   Window root_return, child_return;
   int win_x_return, win_y_return;
   unsigned int mask_return;
@@ -1502,13 +1506,17 @@ enable_pointer_monitor (AtspiDeviceX11 *x11_device)
                  &priv->last_mouse_pos.x, &priv->last_mouse_pos.y,
                  &win_x_return, &win_y_return, &mask_return);
 
-  id = g_timeout_add (100, poll_mouse_idle, x11_device);
-  g_source_set_name_by_id (id, "[at-spi2-core] poll_mouse_idle");
+  priv->pointer_monitor_source = g_timeout_add (100, poll_mouse_idle, x11_device);
+  g_source_set_name_by_id (priv->pointer_monitor_source, "[at-spi2-core] poll_mouse_idle");
 }
 
 static void
 disable_pointer_monitor (AtspiDeviceX11 *x11_device)
 {
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+
+  priv->pointer_monitor_enabled = FALSE;
+  g_clear_handle_id (&priv->pointer_monitor_source, g_source_remove);
 }
 #endif
 
