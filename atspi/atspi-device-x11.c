@@ -1106,6 +1106,13 @@ atspi_device_x11_init (AtspiDeviceX11 *device)
 }
 
 static void
+free_key_grab (AtspiX11KeyGrab *grab)
+{
+  g_boxed_free (ATSPI_TYPE_KEY_DEFINITION, grab->kd);
+  g_free (grab);
+}
+
+static void
 atspi_device_x11_finalize (GObject *object)
 {
   AtspiDeviceX11 *device = ATSPI_DEVICE_X11 (object);
@@ -1115,9 +1122,8 @@ atspi_device_x11_finalize (GObject *object)
     {
       AtspiX11KeyGrab *grab = priv->key_grabs->data;
       disable_key_grab (device, grab);
-      g_boxed_free (ATSPI_TYPE_KEY_DEFINITION, grab->kd);
       priv->key_grabs = g_slist_remove (priv->key_grabs, grab);
-      g_free (grab);
+      free_key_grab (grab);
     }
 
   g_slist_free_full (priv->modifiers, g_free);
@@ -1183,10 +1189,7 @@ atspi_device_x11_add_key_grab (AtspiDevice *device, AtspiKeyDefinition *kd)
       key_grabs_changed (x11_device);
     }
   else
-    {
-      g_boxed_free (ATSPI_TYPE_KEY_DEFINITION, grab->kd);
-      g_free (grab);
-    }
+    free_key_grab (grab);
 
   return ret;
 }
@@ -1208,6 +1211,7 @@ atspi_device_x11_remove_key_grab (AtspiDevice *device, guint id)
         {
           disable_key_grab (x11_device, other);
           priv->key_grabs = g_slist_remove (priv->key_grabs, other);
+          free_key_grab (other);
           key_grabs_changed (x11_device);
           break;
         }
