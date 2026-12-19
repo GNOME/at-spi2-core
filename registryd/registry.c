@@ -443,8 +443,11 @@ signal_filter (DBusConnection *bus, DBusMessage *message, void *user_data)
   if (type != DBUS_MESSAGE_TYPE_SIGNAL)
     return DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
 
+  /* Any client can send a signal with this interface and member; only the
+   * bus itself reports changes of name owners */
   if (!g_strcmp0 (iface, DBUS_INTERFACE_DBUS) &&
-      !g_strcmp0 (member, "NameOwnerChanged"))
+      !g_strcmp0 (member, "NameOwnerChanged") &&
+      dbus_message_has_sender (message, DBUS_SERVICE_DBUS))
     handle_disconnection (reg, message);
   else
     res = DBUS_HANDLER_RESULT_NOT_YET_HANDLED;
@@ -1574,7 +1577,7 @@ ping_applications (gpointer data)
 }
 
 static gchar *app_sig_match_name_owner =
-    "type='signal', interface='org.freedesktop.DBus', member='NameOwnerChanged'";
+    "type='signal', sender='org.freedesktop.DBus', interface='org.freedesktop.DBus', member='NameOwnerChanged'";
 
 SpiRegistry *
 spi_registry_new (DBusConnection *bus, SpiDEController *dec)
