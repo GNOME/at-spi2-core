@@ -231,7 +231,7 @@ atspi_register_keystroke_listener (AtspiDeviceListener *listener,
       gint i;
       e->key_set = g_array_sized_new (FALSE, TRUE, sizeof (AtspiKeyDefinition),
                                       key_set->len);
-      e->key_set->len = key_set->len;
+      g_array_set_size (e->key_set, key_set->len);
       for (i = 0; i < key_set->len; i++)
         {
           AtspiKeyDefinition *kd = ((AtspiKeyDefinition *) key_set->data) + i;
@@ -301,7 +301,7 @@ atspi_deregister_keystroke_listener (AtspiDeviceListener *listener,
   if (key_set)
     {
       d_key_set = g_array_sized_new (FALSE, TRUE, sizeof (AtspiKeyDefinition), key_set->len);
-      d_key_set->len = key_set->len;
+      g_array_set_size (d_key_set, key_set->len);
       for (i = 0; i < key_set->len; ++i)
         {
           AtspiKeyDefinition *kd = ((AtspiKeyDefinition *) key_set->data) + i;
