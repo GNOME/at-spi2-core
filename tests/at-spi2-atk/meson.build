@@ -91,4 +91,17 @@ direct_connection_test_bin = executable(
 
 test('direct-connection', direct_connection_test_bin, timeout: 30)
 
+desktop_parent_test_bin = executable(
+  'desktop-parent-test',
+  'test-desktop-parent.c',
+  dependencies: [ atspi_dep, gio_dep ],
+  include_directories: root_inc,
+  c_args: [
+    '-DTESTS_BUILD_DIR="@0@"'.format(meson.current_build_dir()),
+    '-DTESTS_DATA_DIR="@0@"'.format(join_paths(meson.current_source_dir(), 'data')),
+  ],
+)
+
+test('desktop-parent', desktop_parent_test_bin, timeout: 30, is_parallel: false)
+
 test('atk-test', atk_test_bin, timeout: 300)

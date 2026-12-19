@@ -185,6 +185,7 @@ _gettext_initialization (void)
 }
 
 static void handle_get_items (DBusPendingCall *pending, void *user_data);
+static int set_timeout (AtspiApplication *app);
 
 static DBusConnection *bus = NULL;
 static GHashTable *live_refs = NULL;
@@ -765,7 +766,7 @@ handle_get_items (DBusPendingCall *pending, void *user_data)
 static AtspiAccessible *
 ref_accessible_desktop (AtspiApplication *app)
 {
-  GError *error;
+  DBusError err;
   DBusMessage *message, *reply;
   DBusMessageIter iter, iter_array;
   gchar *bus_name_dup;
@@ -785,19 +786,32 @@ ref_accessible_desktop (AtspiApplication *app)
                                           "GetChildren");
   if (!message)
     return NULL;
-  error = NULL;
-  reply = _atspi_dbus_send_with_reply_and_block (message, &error);
+  /* Do not dispatch other messages before the registry's unique name is
+   * recorded as an alias below.  Applications report the desktop as the
+   * parent of their root under that name, so a cache item or an event
+   * processed in between would create a second application for the
+   * registry, and the root's cached parent would never be the desktop. */
+  dbus_error_init (&err);
+  reply = dbus_connection_send_with_reply_and_block (app->bus, message,
+                                                     set_timeout (app), &err);
+  dbus_message_unref (message);
   if (!reply || strcmp (dbus_message_get_signature (reply), "a(so)") != 0)
     {
-      if (error != NULL)
+      if (dbus_error_is_set (&err))
         {
-          g_warning ("Couldn't get application list: %s", error->message);
-          g_clear_error (&error);
+          g_warning ("Couldn't get application list: %s", err.message);
+          dbus_error_free (&err);
         }
       if (reply)
         dbus_message_unref (reply);
       return NULL;
     }
+
+  /* Record the alternate name as an alias for org.a11y.atspi.Registry */
+  bus_name_dup = g_strdup (dbus_message_get_sender (reply));
+  if (bus_name_dup)
+    g_hash_table_insert (app_hash, bus_name_dup, app);
+
   dbus_message_iter_init (reply, &iter);
   dbus_message_iter_recurse (&iter, &iter_array);
   while (dbus_message_iter_get_arg_type (&iter_array) != DBUS_TYPE_INVALID)
@@ -807,11 +821,6 @@ ref_accessible_desktop (AtspiApplication *app)
       get_reference_from_iter (&iter_array, &ref);
       add_app_to_desktop (desktop, ref.app_name);
     }
-
-  /* Record the alternate name as an alias for org.a11y.atspi.Registry */
-  bus_name_dup = g_strdup (dbus_message_get_sender (reply));
-  if (bus_name_dup)
-    g_hash_table_insert (app_hash, bus_name_dup, app);
 
   dbus_message_unref (reply);
 
@@ -1277,20 +1286,23 @@ check_app (AtspiApplication *app, GError **error)
   return TRUE;
 }
 
-static void
+/* Sets the timeout of dbind calls for a call to @app and returns it */
+static int
 set_timeout (AtspiApplication *app)
 {
   struct timeval tv;
-  int diff;
+  int diff, timeout;
 
   if (app && app_startup_time > 0)
     {
       gettimeofday (&tv, NULL);
       diff = (tv.tv_sec - app->time_added.tv_sec) * 1000 + (tv.tv_usec - app->time_added.tv_usec) / 1000;
-      dbind_set_timeout (MAX (method_call_timeout, app_startup_time - diff));
+      timeout = MAX (method_call_timeout, app_startup_time - diff);
     }
   else
-    dbind_set_timeout (method_call_timeout);
+    timeout = method_call_timeout;
+  dbind_set_timeout (timeout);
+  return timeout;
 }
 
 /* Makes a DBus call and returns a success value.  Simple return values can be demarshaled automatically
