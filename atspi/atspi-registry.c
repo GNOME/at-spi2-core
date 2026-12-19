@@ -421,6 +421,9 @@ atspi_generate_keyboard_event (glong keyval,
   dbus_int32_t d_keyval = keyval;
   DBusError d_error;
 
+  if (g_getenv ("WAYLAND_DISPLAY"))
+    return FALSE;
+
   dbus_error_init (&d_error);
   if (!keystring)
     keystring = "";
