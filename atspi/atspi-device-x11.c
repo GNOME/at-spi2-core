@@ -24,10 +24,13 @@
 #include "atspi-private.h"
 
 #include <X11/XKBlib.h>
+#include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xlibint.h>
 #include <X11/Xutil.h>
+#include <X11/extensions/XI.h>
 #include <X11/extensions/XInput2.h>
+#include <X11/extensions/XKBproto.h>
 #ifdef HAVE_XRES
 #include <X11/extensions/XRes.h>
 #endif
@@ -76,6 +79,13 @@ struct _AtspiDeviceX11Private
   guint key_listener_idle;
   AtspiX11KeyRecord key_records[N_KEY_RECORDS];
   guint next_key_record;
+  int xkb_event_base;
+  Atom lock_keys_atom;
+  Window lock_keys_root;
+  Window lock_keys_window;
+  gboolean lock_needed;
+  gboolean lock_owned;
+  guint lock_keys_idle;
 };
 
 GObjectClass *device_x11_parent_class;
@@ -350,6 +360,7 @@ disable_key_grab (AtspiDeviceX11 *x11_device, AtspiX11KeyGrab *grab)
 
 static void refresh_key_grabs (AtspiDeviceX11 *x11_device);
 static gboolean do_event_dispatch (gpointer user_data);
+static void queue_lock_keys_update (AtspiDeviceX11 *x11_device);
 
 /* Passive key grabs do not take effect while another client has actively
  * grabbed the keyboard, as a menu does while it is open.  The keys then go
@@ -607,6 +618,27 @@ drop_bad_window (Display *display, XErrorEvent *event, xError *error)
   return False;
 }
 
+/* Keyboards may be removed between the query for the keyboards and the
+ * XKB requests for each of them, which then fail with BadDevice or,
+ * without XInput, BadKeyboard, and a server may refuse changes to a
+ * compatibility map with BadAccess.  Drop these errors of XKB requests on
+ * the device's own display connection by returning False, and report all
+ * others. */
+static Bool
+drop_keyboard_error (Display *display, XErrorEvent *event, xError *error)
+{
+  int opcode;
+
+  /* XKB is set up on the connection already, so this sends no request */
+  if (!XkbQueryExtension (display, &opcode, NULL, NULL, NULL, NULL))
+    return True;
+  if (event->request_code != opcode)
+    return True;
+  if (event->error_code == BadAccess)
+    return event->minor_code != X_kbSetCompatMap;
+  return False;
+}
+
 static void
 select_focus_events (AtspiDeviceX11 *x11_device, Window window, long event_mask)
 {
@@ -860,12 +892,21 @@ do_event_dispatch (gpointer user_data)
                     XFreeEventData (priv->display, &xevent.xcookie);
                   }
                   break;
+                case XI_HierarchyChanged:
+                  XFreeEventData (priv->display, &xevent.xcookie);
+                  queue_lock_keys_update (device);
+                  break;
                 case FocusIn:
                   refresh_key_grabs (device);
                   break;
                 }
             }
         default:
+          if (xevent.type == priv->xkb_event_base &&
+              (((XkbEvent *) &xevent)->any.xkb_type == XkbNewKeyboardNotify ||
+               ((XkbEvent *) &xevent)->any.xkb_type == XkbMapNotify ||
+               ((XkbEvent *) &xevent)->any.xkb_type == XkbCompatMapNotify))
+            queue_lock_keys_update (device);
           if (XFilterEvent (&xevent, None))
             continue;
         }
@@ -958,6 +999,356 @@ get_unused_virtual_modifier (AtspiDeviceX11 *x11_device)
   return 0;
 }
 
+/* A key mapped as a modifier is meant to be held with other keys, but Caps
+ * Lock also locks when it is pressed alone, through the LockMods action of
+ * the Caps_Lock interpretation in the compatibility map of each keyboard.
+ * While a mapped key has the Caps_Lock keysym, this action is turned off on
+ * every keyboard, and again after a keyboard is added or a keymap loaded.
+ * Only this entry changes, so each keyboard keeps its layout, and a
+ * modifier that is locked already stays locked.
+ *
+ * Devices of several processes may need the action off, and a process may
+ * end without finalizing its device.  So each device that needs the action
+ * off keeps a record in a property of the first screen's root window: a
+ * window of its own, which the server destroys when the connection closes,
+ * and whether it owns the action, that is, has to turn it back on.  A device that turns the action off owns it.  An owner that no
+ * longer needs it off turns it back on, or, while other live devices need
+ * it off, makes them owners.  The next device to update takes over the
+ * records of ended processes and clears them.
+ *
+ * A turned off action keeps its modifiers, so a NoAction without
+ * modifiers is taken to come from another client and left alone.  Only
+ * while the device owns the action is it taken as a saved and loaded copy
+ * of the turned off action. */
+
+#define LOCK_KEYS_EVENTS (XkbNewKeyboardNotifyMask | XkbMapNotifyMask | XkbCompatMapNotifyMask)
+
+/* Returns whether a mapped key has the Caps_Lock keysym on the keyboard */
+static gboolean
+has_mapped_caps_lock (AtspiDeviceX11 *x11_device, XkbDescPtr xkb)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  GSList *l;
+  int i;
+
+  for (l = priv->modifiers; l; l = l->next)
+    {
+      AtspiX11KeyModifier *entry = l->data;
+
+      if (entry->keycode < xkb->min_key_code || entry->keycode > xkb->max_key_code)
+        continue;
+      for (i = 0; i < XkbKeyNumSyms (xkb, entry->keycode); i++)
+        if (XkbKeySymsPtr (xkb, entry->keycode)[i] == XK_Caps_Lock)
+          return TRUE;
+    }
+
+  return FALSE;
+}
+
+/* Changes the interpretation if it is one of Caps_Lock, and sets changed
+ * if it does.  Returns TRUE only if it turned a LockMods action off. */
+static gboolean
+update_lock_action (XkbSymInterpretPtr interpret, gboolean owned, gboolean keep_off, gboolean turn_on, gboolean *changed)
+{
+  XkbAction *action = (XkbAction *) &interpret->act;
+
+  if (interpret->sym != XK_Caps_Lock)
+    return FALSE;
+
+  /* Taken as a saved and loaded copy of the turned off action */
+  if (owned && action->type == XkbSA_NoAction && !action->mods.mask &&
+      !(action->mods.flags & XkbSA_UseModMapMods))
+    {
+      action->mods.mask = LockMask;
+      action->mods.real_mods = LockMask;
+      *changed = TRUE;
+    }
+
+  if (!action->mods.mask && !(action->mods.flags & XkbSA_UseModMapMods))
+    return FALSE;
+
+  if (keep_off && action->type == XkbSA_LockMods)
+    {
+      action->type = XkbSA_NoAction;
+      *changed = TRUE;
+      return TRUE;
+    }
+  if (turn_on && action->type == XkbSA_NoAction)
+    {
+      action->type = XkbSA_LockMods;
+      *changed = TRUE;
+    }
+  return FALSE;
+}
+
+static gboolean
+is_keyboard (XIDeviceInfo *device)
+{
+  int i;
+
+  for (i = 0; i < device->num_classes; i++)
+    if (device->classes[i]->type == XIKeyClass)
+      return TRUE;
+  return FALSE;
+}
+
+static void
+free_keyboard (gpointer xkb)
+{
+  XkbFreeKeyboard (xkb, 0, True);
+}
+
+/* Returns the symbols and compatibility maps of the keyboards, or NULL if
+ * the query for the keyboards failed, and sets needed to whether a mapped
+ * key has the Caps_Lock keysym on one of them.  With select_events, also
+ * selects the events of the keyboards that are not masters while a key is
+ * mapped, and deselects them otherwise. */
+static GPtrArray *
+read_keyboards (AtspiDeviceX11 *x11_device, gboolean select_events, gboolean *needed)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  GPtrArray *keyboards;
+  XIDeviceInfo *devices;
+  int n_devices = 0;
+  int i;
+
+  *needed = FALSE;
+  devices = XIQueryDevice (priv->display, XIAllDevices, &n_devices);
+  if (!devices)
+    return NULL;
+  keyboards = g_ptr_array_new_with_free_func (free_keyboard);
+  for (i = 0; i < n_devices; i++)
+    {
+      XkbDescPtr xkb;
+
+      if (!is_keyboard (&devices[i]))
+        continue;
+
+      /* A keymap loaded on a master keyboard is loaded on its slaves too,
+       * and a master takes the keymap of the slave in use, so the events
+       * of the slaves are enough */
+      if (select_events && devices[i].use != XIMasterKeyboard)
+        XkbSelectEvents (priv->display, devices[i].deviceid, LOCK_KEYS_EVENTS,
+                         priv->modifiers ? LOCK_KEYS_EVENTS : 0);
+
+      xkb = XkbGetMap (priv->display, XkbKeySymsMask, devices[i].deviceid);
+      if (!xkb)
+        continue;
+      if (XkbGetCompatMap (priv->display, XkbSymInterpMask, xkb) != Success)
+        {
+          free_keyboard (xkb);
+          continue;
+        }
+      *needed |= has_mapped_caps_lock (x11_device, xkb);
+      g_ptr_array_add (keyboards, xkb);
+    }
+  XIFreeDeviceInfo (devices);
+  return keyboards;
+}
+
+/* Returns whether the window is the window of a live device */
+static gboolean
+is_lock_keys_window (AtspiDeviceX11 *x11_device, Window window)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  Atom type = None;
+  int format = 0;
+  unsigned long n = 0, after;
+  unsigned char *data = NULL;
+
+  /* Fails with BadWindow, which is dropped, once the window is gone */
+  if (XGetWindowProperty (priv->display, window, priv->lock_keys_atom, 0, 1, False,
+                          XA_CARDINAL, &type, &format, &n, &after, &data) != Success)
+    return FALSE;
+  if (data)
+    XFree (data);
+  return type == XA_CARDINAL && format == 32 && n == 1 && after == 0;
+}
+
+/* A record is a device's window, whether it needs the action off and
+ * whether it owns the action */
+typedef struct
+{
+  GArray *others;              /* The records of the other live devices */
+  gboolean others_need;        /* Whether one of these needs the action off */
+  gboolean has_record;         /* Whether there is a record of this device */
+  gboolean record_owns_action; /* Whether that record owns the action */
+  gboolean ended;              /* Whether there are records of ended devices */
+  gboolean ended_owner;        /* Whether one of these owned the action */
+} AtspiX11LockRecords;
+
+static void
+read_lock_records (AtspiDeviceX11 *x11_device, AtspiX11LockRecords *records)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  Atom type = None;
+  int format = 0;
+  unsigned long n = 0, after, i;
+  unsigned char *data = NULL;
+  long *values;
+
+  memset (records, 0, sizeof (*records));
+  records->others = g_array_new (FALSE, FALSE, sizeof (long));
+  /* The whole property, so that writing it back keeps every record */
+  XGetWindowProperty (priv->display, priv->lock_keys_root, priv->lock_keys_atom, 0, G_MAXINT32 / 4,
+                      False, XA_CARDINAL, &type, &format, &n, &after, &data);
+  values = (long *) data;
+  for (i = 0; format == 32 && i + 2 < n; i += 3)
+    {
+      /* While this device writes no record, one with its window ID is from
+       * an ended process that had the same ID */
+      if (values[i] == (long) priv->lock_keys_window && priv->lock_needed)
+        {
+          records->has_record = TRUE;
+          records->record_owns_action = values[i + 2] != 0;
+        }
+      else if (values[i] != (long) priv->lock_keys_window &&
+               is_lock_keys_window (x11_device, values[i]))
+        {
+          g_array_append_vals (records->others, &values[i], 3);
+          records->others_need |= values[i + 1] != 0;
+        }
+      else
+        {
+          records->ended = TRUE;
+          records->ended_owner |= values[i + 2] != 0;
+        }
+    }
+  if (data)
+    XFree (data);
+}
+
+/* Writes the records of the other live devices, which become owners if
+ * they need the action off and hand_over is set, and this device's record
+ * while it needs the action off */
+static void
+write_lock_records (AtspiDeviceX11 *x11_device, GArray *others, gboolean needed, gboolean owned, gboolean hand_over)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  guint i;
+
+  for (i = 0; hand_over && i < others->len; i += 3)
+    if (g_array_index (others, long, i + 1))
+      g_array_index (others, long, i + 2) = 1;
+  if (needed)
+    {
+      long own[3] = { priv->lock_keys_window, 1, owned };
+
+      g_array_append_vals (others, own, 3);
+    }
+  if (others->len)
+    XChangeProperty (priv->display, priv->lock_keys_root, priv->lock_keys_atom, XA_CARDINAL,
+                     32, PropModeReplace, (unsigned char *) others->data, others->len);
+  else
+    XDeleteProperty (priv->display, priv->lock_keys_root, priv->lock_keys_atom);
+}
+
+/* Turns the action off on every keyboard while it is needed, and back on
+ * if the device owns it and no live device needs it off.  Without apply,
+ * changes no keyboard and no record, and only selects the events of the
+ * keyboards and takes whether the device owns the action from its record.
+ * Returns whether keyboards or records need changes, or were changed. */
+static gboolean
+update_keyboards_lock_actions (AtspiDeviceX11 *x11_device, gboolean apply)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+  GPtrArray *keyboards;
+  AtspiX11LockRecords records;
+  gboolean needed, owned, turn_on, turned_off = FALSE, owned_after;
+  gboolean changed = FALSE;
+  guint i;
+  int j;
+
+  keyboards = read_keyboards (x11_device, !apply, &needed);
+  if (!keyboards)
+    return FALSE;
+  read_lock_records (x11_device, &records);
+
+  /* Another device may have handed the action over to this one.  If the
+   * record is gone, removed by another client, keep what the device knew. */
+  if (records.has_record)
+    priv->lock_owned = records.record_owns_action;
+  owned = priv->lock_owned || records.ended_owner;
+  turn_on = owned && !needed && !records.others_need;
+
+  for (i = 0; i < keyboards->len; i++)
+    {
+      XkbDescPtr xkb = g_ptr_array_index (keyboards, i);
+      gboolean keyboard_changed = FALSE;
+
+      for (j = 0; j < xkb->compat->num_si; j++)
+        turned_off |= update_lock_action (&xkb->compat->sym_interpret[j], owned, needed,
+                                          turn_on, &keyboard_changed);
+      /* The server computes the actions of the keyboard's keys again */
+      if (keyboard_changed && apply)
+        XkbSetCompatMap (priv->display, XkbSymInterpMask, xkb, True);
+      changed |= keyboard_changed;
+    }
+
+  /* What goes into this device's record */
+  owned_after = (owned || turned_off) && needed;
+  changed |= records.ended || needed != priv->lock_needed ||
+             (needed && !records.has_record) || owned_after != records.record_owns_action;
+  if (apply)
+    {
+      write_lock_records (x11_device, records.others, needed, owned_after,
+                          owned && !needed && records.others_need);
+      priv->lock_needed = needed;
+      priv->lock_owned = owned_after;
+    }
+
+  g_array_unref (records.others);
+  g_ptr_array_unref (keyboards);
+  return changed;
+}
+
+static void
+update_lock_actions (AtspiDeviceX11 *x11_device)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+
+  if (!priv->lock_keys_window)
+    return;
+
+  /* Grab the server only for changes, so that no other client changes a
+   * keyboard, a keymap or the records between reading and writing them */
+  if (update_keyboards_lock_actions (x11_device, FALSE))
+    {
+      XGrabServer (priv->display);
+      update_keyboards_lock_actions (x11_device, TRUE);
+      XUngrabServer (priv->display);
+      /* Make the changes take effect before returning */
+      XSync (priv->display, False);
+    }
+  else
+    XFlush (priv->display);
+}
+
+static gboolean
+update_lock_actions_cb (gpointer user_data)
+{
+  AtspiDeviceX11 *x11_device = user_data;
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+
+  priv->lock_keys_idle = 0;
+  update_lock_actions (x11_device);
+  return G_SOURCE_REMOVE;
+}
+
+/* Turns the lock actions off again after a keyboard was added or a keymap
+ * loaded, once for a batch of events, which our own changes also cause */
+static void
+queue_lock_keys_update (AtspiDeviceX11 *x11_device)
+{
+  AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (x11_device);
+
+  if (priv->lock_keys_idle || !priv->modifiers)
+    return;
+
+  priv->lock_keys_idle = g_idle_add (update_lock_actions_cb, x11_device);
+  g_source_set_name_by_id (priv->lock_keys_idle, "[at-spi2-core] update_lock_actions_cb");
+}
+
 static guint
 atspi_device_x11_map_modifier (AtspiDevice *device, gint keycode)
 {
@@ -986,11 +1377,14 @@ atspi_device_x11_map_modifier (AtspiDevice *device, gint keycode)
     return ret;
 
   ret = get_unused_virtual_modifier (x11_device);
+  if (!ret)
+    return 0;
 
   entry = g_new (AtspiX11KeyModifier, 1);
   entry->keycode = keycode;
   entry->modifier = ret;
   priv->modifiers = g_slist_append (priv->modifiers, entry);
+  update_lock_actions (x11_device);
 
   return ret;
 }
@@ -1009,6 +1403,7 @@ atspi_device_x11_unmap_modifier (AtspiDevice *device, gint keycode)
         {
           priv->modifiers = g_slist_remove (priv->modifiers, entry);
           g_free (entry);
+          update_lock_actions (x11_device);
           return;
         }
     }
@@ -1052,9 +1447,11 @@ static void
 atspi_device_x11_init (AtspiDeviceX11 *device)
 {
   AtspiDeviceX11Private *priv = atspi_device_x11_get_instance_private (device);
-  int first_event, first_error;
+  int first_event, first_error = 0;
+  int xkb_error;
   int focus_revert;
 
+  priv->xkb_event_base = -1;
   priv->display = XOpenDisplay ("");
   g_return_if_fail (priv->display != NULL);
   XESetWireToError (priv->display, BadWindow, drop_bad_window);
@@ -1089,6 +1486,7 @@ atspi_device_x11_init (AtspiDeviceX11 *device)
           XISetMask (mask, XI_ButtonPress);
           XISetMask (mask, XI_ButtonRelease);
           XISetMask (mask, XI_Motion);
+          XISetMask (mask, XI_HierarchyChanged);
           XISelectEvents (priv->display, priv->root_window, &eventmask, 1);
           XSelectInput (priv->display, priv->root_window, FocusChangeMask);
           create_event_source (device);
@@ -1097,6 +1495,26 @@ atspi_device_x11_init (AtspiDeviceX11 *device)
 
   priv->numlock_physical_mask = XkbKeysymToModifiers (priv->display,
                                                       XK_Num_Lock);
+
+  if (priv->source && XkbQueryExtension (priv->display, NULL, &priv->xkb_event_base, &xkb_error, NULL, NULL))
+    {
+      long live = 1;
+
+      XESetWireToError (priv->display, first_error + XI_BadDevice, drop_keyboard_error);
+      XESetWireToError (priv->display, xkb_error + XkbKeyboard, drop_keyboard_error);
+      XESetWireToError (priv->display, BadAccess, drop_keyboard_error);
+
+      /* The keyboards belong to the server, not to a screen */
+      priv->lock_keys_root = RootWindow (priv->display, 0);
+      priv->lock_keys_atom = XInternAtom (priv->display, "_AT_SPI_LOCK_KEYS", False);
+      priv->lock_keys_window = XCreateWindow (priv->display, priv->root_window, -1, -1, 1, 1, 0, 0,
+                                              InputOnly, CopyFromParent, 0, NULL);
+      XChangeProperty (priv->display, priv->lock_keys_window, priv->lock_keys_atom, XA_CARDINAL,
+                       32, PropModeReplace, (unsigned char *) &live, 1);
+      /* Turn back on lock actions left behind by an ended process */
+      update_lock_actions (device);
+    }
+
   if (priv->source)
     watch_focused_window (device, None, priv->focused_window);
   priv->key_listener = atspi_device_listener_new (key_listener_cb, device, NULL);
@@ -1130,6 +1548,12 @@ atspi_device_x11_finalize (GObject *object)
 
   g_slist_free_full (priv->modifiers, g_free);
   priv->modifiers = NULL;
+  g_clear_handle_id (&priv->lock_keys_idle, g_source_remove);
+  if (display)
+    update_lock_actions (device);
+  /* Later calls, as from the destroy notifies of grabs, do not change the
+   * keyboards */
+  priv->lock_keys_window = None;
 
   priv->pointer_monitor_enabled = FALSE;
   g_clear_handle_id (&priv->pointer_monitor_source, g_source_remove);

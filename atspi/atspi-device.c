@@ -538,6 +538,11 @@ atspi_device_get_grab_by_id (AtspiDevice *device, guint id)
  * that is not currently being used. If no unused modifier can be found,
  * then it will use the first modifier by default.
  *
+ * On X11, while a mapped key has the Caps_Lock keysym, the lock action of
+ * the Caps_Lock interpretation is turned off on every keyboard of the
+ * display, so that pressing Caps Lock does not lock it.  Keys with an
+ * explicit action of their own in the keymap are not changed.
+ *
  * Returns: the modifier that is now mapped to this keycode. This return
  * value can be passed to atspi_device_add_key_grab.
  */
@@ -674,6 +679,11 @@ atspi_device_generate_mouse_event (AtspiDevice *device, AtspiAccessible *obj, gi
  * have yet been mapped using this device, then it will look for a modifier
  * that is not currently being used. If no unused modifier can be found,
  * then it will use the first modifier by default.
+ *
+ * On X11, while a mapped key has the Caps_Lock keysym, the lock action of
+ * the Caps_Lock interpretation is turned off on every keyboard of the
+ * display, so that pressing Caps Lock does not lock it.  Keys with an
+ * explicit action of their own in the keymap are not changed.
  *
  * Returns: the modifier that is now mapped to this keysym. This return
  * value can be passed to atspi_device_add_key_grab.
