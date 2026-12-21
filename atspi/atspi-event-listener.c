@@ -72,6 +72,8 @@ atspi_event_listener_finalize (GObject *object)
   AtspiEventListener *listener = ATSPI_EVENT_LISTENER (object);
 
   callback_unref (listener->callback);
+
+  G_OBJECT_CLASS (atspi_event_listener_parent_class)->finalize (object);
 }
 
 void
