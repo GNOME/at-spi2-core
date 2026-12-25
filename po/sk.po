@@ -18,7 +18,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: atk\n"
 "Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/at-spi2-core/issues/\n"
-"POT-Creation-Date: 2026-04-29 15:22+0000\n"
+"POT-Creation-Date: 2026-11-19 02:18+0000\n"
 "PO-Revision-Date: 2026-04-30 09:37+0200\n"
 "Last-Translator: Jose Riha <jose1711@gmail.com>\n"
 "Language-Team: Slovak <gnome-sk-list@gnome.org>\n"
@@ -398,7 +398,7 @@ msgstr "veľmi dobré"
 msgid "best"
 msgstr "najlepšie"
 
-#: atspi/atspi-component.c:341 atspi/atspi-misc.c:1232 atspi/atspi-value.c:123
+#: atspi/atspi-component.c:341 atspi/atspi-misc.c:1266 atspi/atspi-value.c:123
 msgid "The application no longer exists"
 msgstr "Aplikácia už neexistuje"
 
@@ -421,7 +421,7 @@ msgstr "animácia"
 
 #: atspi/atspi-misc.c:55
 msgid "arrow"
-msgstr "šipka"
+msgstr "šípka"
 
 #: atspi/atspi-misc.c:56
 msgid "calendar"
@@ -688,7 +688,7 @@ msgstr "neznámy"
 
 #: atspi/atspi-misc.c:121
 msgid "viewport"
-msgstr "prehliadacie miesto"
+msgstr "zobrazovacia oblasť"
 
 #: atspi/atspi-misc.c:122
 msgid "window"
@@ -720,7 +720,7 @@ msgstr "automatické dopĺňanie"
 
 #: atspi/atspi-misc.c:129
 msgid "edit bar"
-msgstr "editovacie pole"
+msgstr "panel úprav"
 
 #: atspi/atspi-misc.c:130
 msgid "embedded component"
@@ -796,7 +796,7 @@ msgstr "webový dokument"
 
 #: atspi/atspi-misc.c:148
 msgid "document email"
-msgstr "dokument typu e-mail"
+msgstr "e-mailový dokument"
 
 #: atspi/atspi-misc.c:149
 msgid "comment"
