@@ -2,20 +2,21 @@
 # Copyright (C) 2025 THE PACKAGE'S COPYRIGHT HOLDER
 # This file is distributed under the same license as the PACKAGE package.
 # Ramal Rəhimov <jhonaluman@gmail.com>, 2025.
+# Ramal Rahimov <jhonaluman@gmail.com>, 2026.
 #
-#, fuzzy
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/at-spi2-core/issues/\n"
-"POT-Creation-Date: 2025-06-01 14:06+0000\n"
-"PO-Revision-Date: 2025-06-04 01:12+0400\n"
-"Last-Translator: Ramal Rəhimov <jhonaluman@gmail.com>\n"
-"Language-Team: Azerbaijani <az@li.org>\n"
+"POT-Creation-Date: 2026-11-09 13:06+0000\n"
+"PO-Revision-Date: 2026-12-26 05:20+0300\n"
+"Last-Translator: Ramal Rahimov <jhonaluman@gmail.com>\n"
+"Language-Team: Azerbaijan Linux Community <https://azelinux.com>\n"
 "Language: az\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: atk/atkhyperlink.c:127
 msgid "Selected Link"
@@ -110,13 +111,8 @@ msgid "Accessible Table Caption"
 msgstr "Erişimli Cədvəl Başlığı"
 
 #: atk/atkobject.c:348
-msgid ""
-"Is used to notify that the table caption has changed; this property should "
-"not be used. accessible-table-caption-object should be used instead"
-msgstr ""
-"Cədvəl başlığının dəyişdiyini xəbərdar etmək üçün istifadə olunur; bu xüsusiyyət "
-"istifadə edilməməlidir. Əvəzinə accessible-table-caption-object istifadə "
-"edilmelidir"
+msgid "Is used to notify that the table caption has changed; this property should not be used. accessible-table-caption-object should be used instead"
+msgstr "Cədvəl başlığının dəyişdiyini xəbərdar etmək üçün istifadə olunur; bu xüsusiyyət istifadə edilməməlidir. Əvəzinə accessible-table-caption-object istifadə edilmelidir"
 
 #: atk/atkobject.c:362
 msgid "Accessible Table Column Header"
@@ -195,7 +191,6 @@ msgstr "Erişimli ilə əlaqəli kömək mətni"
 #. * widget presents is controlled by application developers. Thus
 #. * assistive technologies such as screen readers are expected to
 #. * present this string alone or as a token in a list.
-#.
 #: atk/atkvalue.c:193
 msgid "very weak"
 msgstr "çox zəif"
@@ -205,7 +200,6 @@ msgstr "çox zəif"
 #. * widget presents is controlled by application developers. Thus
 #. * assistive technologies such as screen readers are expected to
 #. * present this string alone or as a token in a list.
-#.
 #: atk/atkvalue.c:200
 msgid "weak"
 msgstr "zəif"
@@ -215,7 +209,6 @@ msgstr "zəif"
 #. * widget presents is controlled by application developers. Thus
 #. * assistive technologies such as screen readers are expected to
 #. * present this string alone or as a token in a list.
-#.
 #: atk/atkvalue.c:207
 msgid "acceptable"
 msgstr "qəbul edilə bilər"
@@ -225,7 +218,6 @@ msgstr "qəbul edilə bilər"
 #. * widget presents is controlled by application developers. Thus
 #. * assistive technologies such as screen readers are expected to
 #. * present this string alone or as a token in a list.
-#.
 #: atk/atkvalue.c:214
 msgid "strong"
 msgstr "güclü"
@@ -235,7 +227,6 @@ msgstr "güclü"
 #. * widget presents is controlled by application developers. Thus
 #. * assistive technologies such as screen readers are expected to
 #. * present this string alone or as a token in a list.
-#.
 #: atk/atkvalue.c:221
 msgid "very strong"
 msgstr "çox güclü"
@@ -246,7 +237,6 @@ msgstr "çox güclü"
 #. * application developers. Thus assistive technologies such as screen
 #. * readers are expected to present this string alone or as a token in
 #. * a list.
-#.
 #: atk/atkvalue.c:229
 msgid "very low"
 msgstr "çox aşağı"
@@ -257,7 +247,6 @@ msgstr "çox aşağı"
 #. * application developers. Thus assistive technologies such as screen
 #. * readers are expected to present this string alone or as a token in
 #. * a list.
-#.
 #: atk/atkvalue.c:237
 msgid "medium"
 msgstr "orta"
@@ -268,7 +257,6 @@ msgstr "orta"
 #. * application developers. Thus assistive technologies such as screen
 #. * readers are expected to present this string alone or as a token in
 #. * a list.
-#.
 #: atk/atkvalue.c:245
 msgid "high"
 msgstr "yüksək"
@@ -279,7 +267,6 @@ msgstr "yüksək"
 #. * application developers. Thus assistive technologies such as screen
 #. * readers are expected to present this string alone or as a token in
 #. * a list.
-#.
 #: atk/atkvalue.c:253
 msgid "very high"
 msgstr "çox yüksək"
@@ -290,7 +277,6 @@ msgstr "çox yüksək"
 #. * application developers. Thus assistive technologies such as screen
 #. * readers are expected to present this string alone or as a token in
 #. * a list.
-#.
 #: atk/atkvalue.c:261
 msgid "very bad"
 msgstr "çox pis"
@@ -301,7 +287,6 @@ msgstr "çox pis"
 #. * application developers. Thus assistive technologies such as screen
 #. * readers are expected to present this string alone or as a token in
 #. * a list.
-#.
 #: atk/atkvalue.c:269
 msgid "bad"
 msgstr "pis"
@@ -312,7 +297,6 @@ msgstr "pis"
 #. * application developers. Thus assistive technologies such as screen
 #. * readers are expected to present this string alone or as a token in
 #. * a list.
-#.
 #: atk/atkvalue.c:277
 msgid "good"
 msgstr "yaxşı"
@@ -323,7 +307,6 @@ msgstr "yaxşı"
 #. * application developers. Thus assistive technologies such as screen
 #. * readers are expected to present this string alone or as a token in
 #. * a list.
-#.
 #: atk/atkvalue.c:285
 msgid "very good"
 msgstr "çox yaxşı"
@@ -334,488 +317,487 @@ msgstr "çox yaxşı"
 #. * application developers. Thus assistive technologies such as screen
 #. * readers are expected to present this string alone or as a token in
 #. * a list.
-#.
 #: atk/atkvalue.c:293
 msgid "best"
 msgstr "ən yaxşı"
 
-#: atspi/atspi-component.c:352 atspi/atspi-misc.c:1234 atspi/atspi-value.c:123
+#: atspi/atspi-component.c:341 atspi/atspi-misc.c:1266 atspi/atspi-value.c:123
 msgid "The application no longer exists"
 msgstr "Tətbiq artıq mövcud deyil"
 
-#: atspi/atspi-misc.c:49
+#: atspi/atspi-misc.c:51
 msgid "invalid"
 msgstr "etibarsız"
 
-#: atspi/atspi-misc.c:50
+#: atspi/atspi-misc.c:52
 msgid "accelerator label"
 msgstr "təcili etiket"
 
-#: atspi/atspi-misc.c:51
+#: atspi/atspi-misc.c:53
 msgid "alert"
 msgstr "xəbərdarlıq"
 
-#: atspi/atspi-misc.c:52
+#: atspi/atspi-misc.c:54
 msgid "animation"
 msgstr "animasiya"
 
-#: atspi/atspi-misc.c:53
+#: atspi/atspi-misc.c:55
 msgid "arrow"
 msgstr "ox"
 
-#: atspi/atspi-misc.c:54
+#: atspi/atspi-misc.c:56
 msgid "calendar"
 msgstr "təqvim"
 
-#: atspi/atspi-misc.c:55
+#: atspi/atspi-misc.c:57
 msgid "canvas"
 msgstr "tuval"
 
-#: atspi/atspi-misc.c:56
+#: atspi/atspi-misc.c:58
 msgid "check box"
 msgstr "işarə qutusu"
 
-#: atspi/atspi-misc.c:57
+#: atspi/atspi-misc.c:59
 msgid "check menu item"
 msgstr "işarəli meny elementi"
 
-#: atspi/atspi-misc.c:58
+#: atspi/atspi-misc.c:60
 msgid "color chooser"
 msgstr "rəng seçici"
 
-#: atspi/atspi-misc.c:59
+#: atspi/atspi-misc.c:61
 msgid "column header"
 msgstr "sütun başlığı"
 
-#: atspi/atspi-misc.c:60
+#: atspi/atspi-misc.c:62
 msgid "combo box"
 msgstr "birgə qutusu"
 
-#: atspi/atspi-misc.c:61
+#: atspi/atspi-misc.c:63
 msgid "dateeditor"
 msgstr "tarich redaktoru"
 
-#: atspi/atspi-misc.c:62
+#: atspi/atspi-misc.c:64
 msgid "desktop icon"
-msgstr "məstənci ikonu"
+msgstr "masaüstü nişanı"
 
-#: atspi/atspi-misc.c:63
+#: atspi/atspi-misc.c:65
 msgid "desktop frame"
 msgstr "məstənci çərçivəsi"
 
-#: atspi/atspi-misc.c:64
+#: atspi/atspi-misc.c:66
 msgid "dial"
 msgstr "zəng"
 
-#: atspi/atspi-misc.c:65
+#: atspi/atspi-misc.c:67
 msgid "dialog"
 msgstr "dialoq"
 
-#: atspi/atspi-misc.c:66
+#: atspi/atspi-misc.c:68
 msgid "directory pane"
 msgstr "kataloq paneli"
 
-#: atspi/atspi-misc.c:67
+#: atspi/atspi-misc.c:69
 msgid "drawing area"
 msgstr "çəkmə sahəsi"
 
-#: atspi/atspi-misc.c:68
+#: atspi/atspi-misc.c:70
 msgid "file chooser"
 msgstr "fayl seçici"
 
-#: atspi/atspi-misc.c:69
+#: atspi/atspi-misc.c:71
 msgid "filler"
 msgstr "doldurucu"
 
 #. I know it looks wrong but that is what Java returns
-#: atspi/atspi-misc.c:71
+#: atspi/atspi-misc.c:73
 msgid "fontchooser"
 msgstr "şrift seçici"
 
-#: atspi/atspi-misc.c:72
+#: atspi/atspi-misc.c:74
 msgid "frame"
 msgstr "çərçivə"
 
-#: atspi/atspi-misc.c:73
+#: atspi/atspi-misc.c:75
 msgid "glass pane"
 msgstr "şüşə paneli"
 
-#: atspi/atspi-misc.c:74
+#: atspi/atspi-misc.c:76
 msgid "html container"
 msgstr "html konteyneri"
 
-#: atspi/atspi-misc.c:75
+#: atspi/atspi-misc.c:77
 msgid "icon"
-msgstr "ikon"
+msgstr "nişan"
 
-#: atspi/atspi-misc.c:76
+#: atspi/atspi-misc.c:78
 msgid "image"
 msgstr "şəkil"
 
-#: atspi/atspi-misc.c:77
+#: atspi/atspi-misc.c:79
 msgid "internal frame"
 msgstr "daxili çərçivə"
 
-#: atspi/atspi-misc.c:78
+#: atspi/atspi-misc.c:80
 msgid "label"
 msgstr "etiket"
 
-#: atspi/atspi-misc.c:79
+#: atspi/atspi-misc.c:81
 msgid "layered pane"
 msgstr "təbəqələndirilmiş panel"
 
-#: atspi/atspi-misc.c:80
+#: atspi/atspi-misc.c:82
 msgid "list"
 msgstr "siyahı"
 
-#: atspi/atspi-misc.c:81
+#: atspi/atspi-misc.c:83
 msgid "list item"
 msgstr "siyahı elementi"
 
-#: atspi/atspi-misc.c:82
+#: atspi/atspi-misc.c:84
 msgid "menu"
 msgstr "menyu"
 
-#: atspi/atspi-misc.c:83
+#: atspi/atspi-misc.c:85
 msgid "menu bar"
 msgstr "menyu paneli"
 
-#: atspi/atspi-misc.c:84
+#: atspi/atspi-misc.c:86
 msgid "menu button"
 msgstr "menyu düyməsi"
 
-#: atspi/atspi-misc.c:85
+#: atspi/atspi-misc.c:87
 msgid "menu item"
 msgstr "menyu elementi"
 
-#: atspi/atspi-misc.c:86
+#: atspi/atspi-misc.c:88
 msgid "option pane"
 msgstr "seçenek paneli"
 
-#: atspi/atspi-misc.c:87
+#: atspi/atspi-misc.c:89
 msgid "page tab"
 msgstr "səhifə vəbəri"
 
-#: atspi/atspi-misc.c:88
+#: atspi/atspi-misc.c:90
 msgid "page tab list"
 msgstr "səhifə vəbər siyahısı"
 
-#: atspi/atspi-misc.c:89
+#: atspi/atspi-misc.c:91
 msgid "panel"
 msgstr "panel"
 
-#: atspi/atspi-misc.c:90
+#: atspi/atspi-misc.c:92
 msgid "password text"
 msgstr "parol mətni"
 
-#: atspi/atspi-misc.c:91
+#: atspi/atspi-misc.c:93
 msgid "popup menu"
 msgstr "açılan menyu"
 
-#: atspi/atspi-misc.c:92
+#: atspi/atspi-misc.c:94
 msgid "progress bar"
 msgstr "proqres çubuğu"
 
-#: atspi/atspi-misc.c:93
+#: atspi/atspi-misc.c:95
 msgid "button"
 msgstr "düymə"
 
-#: atspi/atspi-misc.c:94
+#: atspi/atspi-misc.c:96
 msgid "radio button"
 msgstr "radio düyməsi"
 
-#: atspi/atspi-misc.c:95
+#: atspi/atspi-misc.c:97
 msgid "radio menu item"
 msgstr "radio meny elementi"
 
-#: atspi/atspi-misc.c:96
+#: atspi/atspi-misc.c:98
 msgid "root pane"
 msgstr "kök panel"
 
-#: atspi/atspi-misc.c:97
+#: atspi/atspi-misc.c:99
 msgid "row header"
 msgstr "sətir başlığı"
 
-#: atspi/atspi-misc.c:98
+#: atspi/atspi-misc.c:100
 msgid "scroll bar"
 msgstr "sürüşdürmə çubuğu"
 
-#: atspi/atspi-misc.c:99
+#: atspi/atspi-misc.c:101
 msgid "scroll pane"
 msgstr "sürüşdürmə paneli"
 
-#: atspi/atspi-misc.c:100
+#: atspi/atspi-misc.c:102
 msgid "separator"
 msgstr "ayracaq"
 
-#: atspi/atspi-misc.c:101
+#: atspi/atspi-misc.c:103
 msgid "slider"
 msgstr "slayder"
 
-#: atspi/atspi-misc.c:102
+#: atspi/atspi-misc.c:104
 msgid "split pane"
 msgstr "ayrılmış panel"
 
-#: atspi/atspi-misc.c:103
+#: atspi/atspi-misc.c:105
 msgid "spin button"
 msgstr "rotasiya düyməsi"
 
-#: atspi/atspi-misc.c:104
+#: atspi/atspi-misc.c:106
 msgid "statusbar"
 msgstr "status çubuğu"
 
-#: atspi/atspi-misc.c:105
+#: atspi/atspi-misc.c:107
 msgid "switch"
 msgstr "switç"
 
-#: atspi/atspi-misc.c:106
+#: atspi/atspi-misc.c:108
 msgid "table"
 msgstr "cədvəl"
 
-#: atspi/atspi-misc.c:107
+#: atspi/atspi-misc.c:109
 msgid "table cell"
 msgstr "cədvəl hüceyrəsi"
 
-#: atspi/atspi-misc.c:108
+#: atspi/atspi-misc.c:110
 msgid "table column header"
 msgstr "cədvəl sütun başlığı"
 
-#: atspi/atspi-misc.c:109
+#: atspi/atspi-misc.c:111
 msgid "table row header"
 msgstr "cədvəl sətir başlığı"
 
-#: atspi/atspi-misc.c:110
+#: atspi/atspi-misc.c:112
 msgid "tear off menu item"
 msgstr "ayrılmış meny elementi"
 
-#: atspi/atspi-misc.c:111
+#: atspi/atspi-misc.c:113
 msgid "terminal"
 msgstr "terminal"
 
-#: atspi/atspi-misc.c:112
+#: atspi/atspi-misc.c:114
 msgid "text"
 msgstr "mətn"
 
-#: atspi/atspi-misc.c:113
+#: atspi/atspi-misc.c:115
 msgid "toggle button"
 msgstr "açar düyməsi"
 
-#: atspi/atspi-misc.c:114
+#: atspi/atspi-misc.c:116
 msgid "tool bar"
 msgstr "alət paneli"
 
-#: atspi/atspi-misc.c:115
+#: atspi/atspi-misc.c:117
 msgid "tool tip"
 msgstr "alət ipucu"
 
-#: atspi/atspi-misc.c:116
+#: atspi/atspi-misc.c:118
 msgid "tree"
 msgstr "ağac"
 
-#: atspi/atspi-misc.c:117
+#: atspi/atspi-misc.c:119
 msgid "tree table"
 msgstr "ağac cədvəli"
 
-#: atspi/atspi-misc.c:118
+#: atspi/atspi-misc.c:120
 msgid "unknown"
 msgstr "naməlum"
 
-#: atspi/atspi-misc.c:119
+#: atspi/atspi-misc.c:121
 msgid "viewport"
 msgstr "görüş sahəsi"
 
-#: atspi/atspi-misc.c:120
+#: atspi/atspi-misc.c:122
 msgid "window"
 msgstr "pəncərə"
 
-#: atspi/atspi-misc.c:121
+#: atspi/atspi-misc.c:123
 msgid "header"
 msgstr "başlıq"
 
-#: atspi/atspi-misc.c:122
+#: atspi/atspi-misc.c:124
 msgid "footer"
 msgstr "alt"
 
-#: atspi/atspi-misc.c:123
+#: atspi/atspi-misc.c:125
 msgid "paragraph"
 msgstr "paraqraf"
 
-#: atspi/atspi-misc.c:124
+#: atspi/atspi-misc.c:126
 msgid "ruler"
 msgstr "xətt"
 
-#: atspi/atspi-misc.c:125
+#: atspi/atspi-misc.c:127
 msgid "application"
 msgstr "tətbiq"
 
-#: atspi/atspi-misc.c:126
+#: atspi/atspi-misc.c:128
 msgid "autocomplete"
 msgstr "avtomatik tamamlanış"
 
-#: atspi/atspi-misc.c:127
+#: atspi/atspi-misc.c:129
 msgid "edit bar"
 msgstr "redaktə paneli"
 
-#: atspi/atspi-misc.c:128
+#: atspi/atspi-misc.c:130
 msgid "embedded component"
 msgstr "daxil edilmiş komponent"
 
-#: atspi/atspi-misc.c:129
+#: atspi/atspi-misc.c:131
 msgid "entry"
 msgstr "giriş"
 
-#: atspi/atspi-misc.c:130
+#: atspi/atspi-misc.c:132
 msgid "chart"
 msgstr "diaqram"
 
-#: atspi/atspi-misc.c:131
+#: atspi/atspi-misc.c:133
 msgid "caption"
 msgstr "başlıq"
 
-#: atspi/atspi-misc.c:132
+#: atspi/atspi-misc.c:134
 msgid "document frame"
 msgstr "sənəd çərçivəsi"
 
-#: atspi/atspi-misc.c:133
+#: atspi/atspi-misc.c:135
 msgid "heading"
 msgstr "üz başlığı"
 
-#: atspi/atspi-misc.c:134
+#: atspi/atspi-misc.c:136
 msgid "page"
 msgstr "səhifə"
 
-#: atspi/atspi-misc.c:135
+#: atspi/atspi-misc.c:137
 msgid "section"
 msgstr "bölmə"
 
-#: atspi/atspi-misc.c:136
+#: atspi/atspi-misc.c:138
 msgid "redundant object"
 msgstr "çoxlu obyekt"
 
-#: atspi/atspi-misc.c:137
+#: atspi/atspi-misc.c:139
 msgid "form"
 msgstr "forma"
 
-#: atspi/atspi-misc.c:138
+#: atspi/atspi-misc.c:140
 msgid "link"
 msgstr "link"
 
-#: atspi/atspi-misc.c:139
+#: atspi/atspi-misc.c:141
 msgid "input method window"
 msgstr "giriş metodunun pəncərəsi"
 
-#: atspi/atspi-misc.c:140
+#: atspi/atspi-misc.c:142
 msgid "table row"
 msgstr "cədvəl sətri"
 
-#: atspi/atspi-misc.c:141
+#: atspi/atspi-misc.c:143
 msgid "tree item"
 msgstr "ağac elementi"
 
-#: atspi/atspi-misc.c:142
+#: atspi/atspi-misc.c:144
 msgid "document spreadsheet"
 msgstr "sənəd cədvəli"
 
-#: atspi/atspi-misc.c:143
+#: atspi/atspi-misc.c:145
 msgid "document presentation"
 msgstr "sənəd təqdimatı"
 
-#: atspi/atspi-misc.c:144
+#: atspi/atspi-misc.c:146
 msgid "document text"
 msgstr "sənəd mətni"
 
-#: atspi/atspi-misc.c:145
+#: atspi/atspi-misc.c:147
 msgid "document web"
 msgstr "sənəd veb"
 
-#: atspi/atspi-misc.c:146
+#: atspi/atspi-misc.c:148
 msgid "document email"
 msgstr "sənəd e-poçt"
 
-#: atspi/atspi-misc.c:147
+#: atspi/atspi-misc.c:149
 msgid "comment"
 msgstr "şərh"
 
-#: atspi/atspi-misc.c:148
+#: atspi/atspi-misc.c:150
 msgid "list box"
 msgstr "siyahı qutusu"
 
-#: atspi/atspi-misc.c:149
+#: atspi/atspi-misc.c:151
 msgid "grouping"
 msgstr "qoşma"
 
-#: atspi/atspi-misc.c:150
+#: atspi/atspi-misc.c:152
 msgid "image map"
 msgstr "şəkil xəritəsi"
 
-#: atspi/atspi-misc.c:151
+#: atspi/atspi-misc.c:153
 msgid "notification"
 msgstr "bildiriş"
 
-#: atspi/atspi-misc.c:152
+#: atspi/atspi-misc.c:154
 msgid "info bar"
 msgstr "məlumat çubuğu"
 
-#: atspi/atspi-misc.c:153
+#: atspi/atspi-misc.c:155
 msgid "level bar"
 msgstr "səviyyə çubuğu"
 
-#: atspi/atspi-misc.c:154
+#: atspi/atspi-misc.c:156
 msgid "title bar"
 msgstr "başlıq çubuğu"
 
-#: atspi/atspi-misc.c:155
+#: atspi/atspi-misc.c:157
 msgid "block quote"
 msgstr "blok alıntı"
 
-#: atspi/atspi-misc.c:156
+#: atspi/atspi-misc.c:158
 msgid "audio"
 msgstr "audio"
 
-#: atspi/atspi-misc.c:157
+#: atspi/atspi-misc.c:159
 msgid "video"
 msgstr "video"
 
-#: atspi/atspi-misc.c:158
+#: atspi/atspi-misc.c:160
 msgid "definition"
 msgstr "tərif"
 
-#: atspi/atspi-misc.c:159
+#: atspi/atspi-misc.c:161
 msgid "article"
 msgstr "məqalə"
 
-#: atspi/atspi-misc.c:160
+#: atspi/atspi-misc.c:162
 msgid "landmark"
 msgstr "xüsusi nöqtə"
 
-#: atspi/atspi-misc.c:161
+#: atspi/atspi-misc.c:163
 msgid "log"
 msgstr "jurnal"
 
-#: atspi/atspi-misc.c:162
+#: atspi/atspi-misc.c:164
 msgid "marquee"
 msgstr "reklama lövhəsi"
 
-#: atspi/atspi-misc.c:163
+#: atspi/atspi-misc.c:165
 msgid "math"
 msgstr "riyaziyyat"
 
-#: atspi/atspi-misc.c:164
+#: atspi/atspi-misc.c:166
 msgid "rating"
 msgstr "reytinq"
 
-#: atspi/atspi-misc.c:165
+#: atspi/atspi-misc.c:167
 msgid "timer"
 msgstr "timer"
 
-#: atspi/atspi-misc.c:166
+#: atspi/atspi-misc.c:168
 msgid "description list"
 msgstr "təsvir siyahısı"
 
-#: atspi/atspi-misc.c:167
+#: atspi/atspi-misc.c:169
 msgid "description term"
 msgstr "təsvir termini"
 
-#: atspi/atspi-misc.c:168
+#: atspi/atspi-misc.c:170
 msgid "description value"
 msgstr "təsvir dəyəri"
