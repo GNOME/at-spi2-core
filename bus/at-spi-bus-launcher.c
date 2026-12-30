@@ -1023,7 +1023,7 @@ main (int argc,
       if (!strcmp (argv[i], "--launch-immediately"))
         _global_app->launch_immediately = TRUE;
       else
-        g_error ("usage: %s [--launch-immediately] argv[0]);
+        g_error ("usage: %s [--launch-immediately]", argv[0]);
     }
 
   _global_app->interface_schema = get_schema ("org.gnome.desktop.interface");
